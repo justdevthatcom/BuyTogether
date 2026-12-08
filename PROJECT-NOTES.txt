@@ -13,3 +13,9 @@ BuyTogether — покупки вскладчину. Заметка на 7 де�
 Хранение реализовано в BasketStore.java. На каждую корзину нужен отдельный локальный файл. Журнал хранит исходные позиции, последовательность добавлений и подтверждения переводов. Версии долей восстанавливаются по журналу. Проверка BasketStoreTest прошла в двух отдельных запусках JVM: создание и подтверждение, затем чтение и следующее добавление. Дальше можно перенести хранилище в PostgreSQL и подключить действия организатора через API.
 
 Spring Boot 4.0.10 собирается через Gradle Wrapper 9.2.1. Сборка и проверки из корня проекта в cmd.exe: gradlew.bat build. Запуск в режиме разработки: gradlew.bat bootRun. Запуск собранного JAR: java -jar build\libs\buytogether-0.1.0-SNAPSHOT.jar. Приложение слушает 127.0.0.1:8080, файл корзины по умолчанию data/basket.properties. API: POST/GET /api/paid-basket, POST /api/paid-basket/participants, PUT /api/paid-basket/confirmations. Сборка создаёт байткод для Java 17. Gradle запускает проверки калькулятора, компенсаций и сохранения через JUnit. Следующий этап — PostgreSQL и Flyway.
+
+Точка остановки — Git и GitHub
+Локальная ветка main, последний коммит на момент записи: cdc9bb9 (Tests at first glance). SSH-адрес origin: git@github.com:justdevthatcom/BuyTogether.git. Доступ на запись и успешный push пока не подтверждены.
+В проверке из Codex соединение на порту 22 закрылось. SSH через ssh.github.com:443 дошёл до проверки ключа сервера. Стандартных SSH-ключей в ~/.ssh не обнаружено. Пользователь продолжит настройку SSH самостоятельно.
+Когда вернёмся: проверить ssh -T git@github.com, затем git ls-remote origin. Если на origin есть коммиты, сверить историю перед push. После проверки доступа отправить main обычным git push -u origin main.
+Текущие локальные правила игнорируют .gitignore, .idea, settings.gradle и весь Gradle Wrapper (gradlew, gradlew.bat, gradle/). Команды gradlew.bat выше относятся к текущей рабочей папке. В свежем клоне самого Wrapper не будет.
