@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: buytogether
+      POSTGRES_USER: buytogether
+      POSTGRES_PASSWORD: ${BUYTOGETHER_DB_PASSWORD:-buytogether}
+    ports:
+      - "127.0.0.1:${BUYTOGETHER_DB_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "buytogether", "-d", "buytogether"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres-data:

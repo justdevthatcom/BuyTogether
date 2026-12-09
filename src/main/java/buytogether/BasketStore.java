@@ -27,15 +27,19 @@ public final class BasketStore {
         }
     }
 
-    private final Path file;
+    private final Storage storage;
 
     public BasketStore(Path file) {
-        this.file = file.toAbsolutePath().normalize();
+        this(new FileStorage(file.toAbsolutePath().normalize()));
+    }
+
+    BasketStore(Storage storage) {
+        this.storage = storage;
     }
 
     public Snapshot create(List<Item> items) throws IOException {
-        return locked(() -> {
-            if (Files.exists(file)) {
+        return storage.locked(() -> {
+            if (storage.exists()) {
                 throw new IllegalStateException("Basket already exists");
             }
             Properties data = new Properties();
@@ -55,12 +59,12 @@ public final class BasketStore {
     }
 
     public Snapshot load() throws IOException {
-        return locked(() -> replay(read()));
+        return storage.locked(() -> replay(storage.read()));
     }
 
     public Snapshot addParticipant(String participantId, Set<String> itemIds) throws IOException {
-        return locked(() -> {
-            Properties data = read();
+        return storage.locked(() -> {
+            Properties data = storage.read();
             int version = Math.incrementExact(number(data, "version"));
             String key = "addition." + version + ".";
             data.setProperty("version", Integer.toString(version));
@@ -71,8 +75,8 @@ public final class BasketStore {
     }
 
     public Snapshot confirm(String compensationId) throws IOException {
-        return locked(() -> {
-            Properties data = read();
+        return storage.locked(() -> {
+            Properties data = storage.read();
             Snapshot snapshot = replay(data);
             Compensation compensation = snapshot.compensations().stream()
                     .filter(entry -> entry.id().equals(compensationId))
@@ -137,43 +141,64 @@ public final class BasketStore {
         return values;
     }
 
-    private Properties read() throws IOException {
-        Properties data = new Properties();
-        try (var input = Files.newInputStream(file)) {
-            data.load(input);
-        }
-        if (!"1".equals(data.getProperty("format"))) {
-            throw new IOException("Unsupported basket file format");
-        }
-        return data;
-    }
-
     private Snapshot save(Properties data) throws IOException {
         Snapshot snapshot = replay(data);
-        Path temporary = Files.createTempFile(file.getParent(), "basket-", ".tmp");
-        try {
-            try (var output = Files.newOutputStream(temporary)) {
-                data.store(output, null);
-            }
-            Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } finally {
-            Files.deleteIfExists(temporary);
-        }
+        storage.write(data);
         return snapshot;
     }
 
-    private <T> T locked(Operation<T> operation) throws IOException {
-        synchronized (BasketStore.class) {
-            Path lockFile = file.resolveSibling(file.getFileName() + ".lock");
-            try (var channel = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
-                 var lock = channel.lock()) {
-                return operation.run();
+    interface Storage {
+        boolean exists() throws IOException;
+        Properties read() throws IOException;
+        void write(Properties data) throws IOException;
+        <T> T locked(Operation<T> operation) throws IOException;
+    }
+
+    private record FileStorage(Path file) implements Storage {
+        @Override
+        public boolean exists() {
+            return Files.exists(file);
+        }
+
+        @Override
+        public Properties read() throws IOException {
+            Properties data = new Properties();
+            try (var input = Files.newInputStream(file)) {
+                data.load(input);
+            }
+            if (!"1".equals(data.getProperty("format"))) {
+                throw new IOException("Unsupported basket file format");
+            }
+            return data;
+        }
+
+        @Override
+        public void write(Properties data) throws IOException {
+            Path temporary = Files.createTempFile(file.getParent(), "basket-", ".tmp");
+            try {
+                try (var output = Files.newOutputStream(temporary)) {
+                    data.store(output, null);
+                }
+                Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(temporary);
+            }
+        }
+
+        @Override
+        public <T> T locked(Operation<T> operation) throws IOException {
+            synchronized (FileStorage.class) {
+                Path lockFile = file.resolveSibling(file.getFileName() + ".lock");
+                try (var channel = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+                     var lock = channel.lock()) {
+                    return operation.run();
+                }
             }
         }
     }
 
     @FunctionalInterface
-    private interface Operation<T> {
+    interface Operation<T> {
         T run() throws IOException;
     }
 }
