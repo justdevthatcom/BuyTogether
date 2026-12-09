@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Вход в BuyTogether</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #122335; background: #eaf3f9; }
+    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 1rem; box-sizing: border-box; }
+    main { width: min(100%, 27rem); background: white; padding: clamp(1.25rem, 5vw, 2rem); box-sizing: border-box; border-radius: 1.25rem; }
+    h1 { margin-top: 0; font-size: 1.75rem; }
+    form { display: grid; gap: .75rem; }
+    input, button { font: inherit; border-radius: .65rem; min-height: 2.75rem; box-sizing: border-box; }
+    input { border: 1px solid #7691a3; padding: .6rem .75rem; width: 100%; }
+    button { border: 0; padding: .65rem 1rem; background: #12629c; color: white; cursor: pointer; }
+    button:disabled { opacity: .6; }
+    button.secondary { background: #e5eff7; color: #163d59; }
+    p { line-height: 1.5; overflow-wrap: anywhere; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>BuyTogether</h1>
+  <p id="status" role="status" aria-live="polite"></p>
+  <form id="request">
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="email" maxlength="254" required>
+    <button type="submit">Получить код</button>
+  </form>
+  <form id="verify" hidden>
+    <label for="code">Код из письма</label>
+    <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code"
+           pattern="[0-9]{6}" maxlength="6" required>
+    <button type="submit">Войти</button>
+    <button id="back" class="secondary" type="button">Изменить email или запросить код ещё раз</button>
+  </form>
+  <button id="logout" class="secondary" type="button" hidden>Выйти</button>
+  <noscript>Для входа включите JavaScript в браузере.</noscript>
+</main>
+<script src="/email-login.js" defer></script>
+</body>
+</html>
