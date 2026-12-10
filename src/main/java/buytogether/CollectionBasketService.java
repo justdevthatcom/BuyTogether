@@ -32,7 +32,7 @@ public class CollectionBasketService {
         }
     }
 
-    public record Summary(UUID id, String title, Status status, boolean organizer) {}
+    public record Summary(UUID id, String title, Status status, boolean organizer, String iconPng) {}
     public record Item(UUID id, String title, long amountKopecks, int participantCount,
                        boolean joined, List<UUID> participantIds, Long myShareKopecks) {}
     public record MemberShare(UUID userId, long amountKopecks) {}
@@ -44,9 +44,9 @@ public class CollectionBasketService {
 
     private record Line(UUID id, String title, long amountKopecks, List<UUID> members) {}
 
-    private record Row(UUID id, UUID organizerId, UUID inviteCode, String title, Status status) {
+    private record Row(UUID id, UUID organizerId, UUID inviteCode, String title, Status status, byte[] icon) {
         Summary summary(UUID userId) {
-            return new Summary(id, title, status, organizerId.equals(userId));
+            return new Summary(id, title, status, organizerId.equals(userId), BasketIcon.encode(icon));
         }
     }
 
@@ -63,22 +63,23 @@ public class CollectionBasketService {
 
     public List<Summary> list(UUID userId) {
         return jdbc.query("""
-                SELECT b.id, b.title, b.status, b.organizer_id = m.user_id AS organizer
+                SELECT b.id, b.title, b.status, b.organizer_id = m.user_id AS organizer, b.icon_png
                 FROM collection_basket b
                 JOIN collection_basket_member m ON m.basket_id = b.id
                 WHERE m.user_id = ?
-                ORDER BY b.title, b.id
+                ORDER BY b.created_at DESC NULLS LAST, b.title, b.id
                 """, (row, index) -> new Summary(row.getObject("id", UUID.class), row.getString("title"),
-                Status.valueOf(row.getString("status")), row.getBoolean("organizer")), userId);
+                Status.valueOf(row.getString("status")), row.getBoolean("organizer"),
+                BasketIcon.encode(row.getBytes("icon_png"))), userId);
     }
 
-    public Basket create(UUID userId, String title) {
+    public Basket create(UUID userId, String title, byte[] icon) {
         return transactions.execute(status -> {
-            Row row = new Row(UUID.randomUUID(), userId, UUID.randomUUID(), title.strip(), Status.DRAFT);
+            Row row = new Row(UUID.randomUUID(), userId, UUID.randomUUID(), title.strip(), Status.DRAFT, icon);
             jdbc.update("""
-                    INSERT INTO collection_basket (id, organizer_id, invite_code, title, status)
-                    VALUES (?, ?, ?, ?, 'DRAFT')
-                    """, row.id(), userId, row.inviteCode(), row.title());
+                    INSERT INTO collection_basket (id, organizer_id, invite_code, title, status, icon_png)
+                    VALUES (?, ?, ?, ?, 'DRAFT', ?)
+                    """, row.id(), userId, row.inviteCode(), row.title(), icon);
             addMember(row.id(), userId);
             return view(row, userId);
         });
@@ -153,7 +154,7 @@ public class CollectionBasketService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Add at least one item before opening");
             }
             jdbc.update("UPDATE collection_basket SET status = ? WHERE id = ?", target.name(), id);
-            return view(new Row(id, row.organizerId(), row.inviteCode(), row.title(), target), userId);
+            return view(new Row(id, row.organizerId(), row.inviteCode(), row.title(), target, row.icon()), userId);
         });
     }
 
@@ -241,11 +242,11 @@ public class CollectionBasketService {
 
     private Row findAndLock(String column, UUID value) {
         return jdbc.query("""
-                SELECT id, organizer_id, invite_code, title, status
+                SELECT id, organizer_id, invite_code, title, status, icon_png
                 FROM collection_basket WHERE %s = ? FOR UPDATE
                 """.formatted(column), (row, index) -> new Row(row.getObject("id", UUID.class),
                 row.getObject("organizer_id", UUID.class), row.getObject("invite_code", UUID.class),
-                row.getString("title"), Status.valueOf(row.getString("status"))), value)
+                row.getString("title"), Status.valueOf(row.getString("status")), row.getBytes("icon_png")), value)
                 .stream().findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Basket not found"));
     }

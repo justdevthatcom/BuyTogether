@@ -5,6 +5,7 @@ const page = new URL(location.href);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 let invite = page.searchParams.get('invite');
 let selected = null;
+let iconSelection = Promise.resolve(null);
 let account = null;
 let summaries = [];
 let busy = false;
@@ -102,6 +103,20 @@ function makeButton(label, handler) {
     return button;
 }
 
+function basketIcon(png) {
+    if (!png) {
+        const flower = document.createElement('span');
+        flower.className = 'basket-icon basket-icon-default';
+        flower.setAttribute('aria-hidden', 'true');
+        return flower;
+    }
+    const image = document.createElement('img');
+    image.className = 'basket-icon';
+    image.alt = '';
+    image.src = 'data:image/png;base64,' + png;
+    return image;
+}
+
 function renderList() {
     const entries = summaries.map(summary => {
         const li = document.createElement('li');
@@ -110,11 +125,18 @@ function renderList() {
             render(await api('/baskets/' + summary.id));
             $('selected-title').focus();
         });
+        const title = document.createElement('span');
+        title.textContent = label;
+        button.replaceChildren(basketIcon(summary.iconPng), title);
+        button.title = label;
         if (selected?.basket.id === summary.id) button.setAttribute('aria-current', 'true');
         li.append(button);
         return li;
     });
-    $('basket-list').replaceChildren(...entries);
+    const list = $('basket-list');
+    const scrollTop = list.scrollTop;
+    list.replaceChildren(...entries);
+    list.scrollTop = scrollTop;
     $('list-empty').hidden = entries.length > 0;
 }
 
@@ -328,12 +350,13 @@ function render(details, preview = false) {
         selected = details;
         const index = summaries.findIndex(summary => summary.id === basket.id);
         if (index >= 0) summaries[index] = basket;
-        else summaries.push(basket);
+        else summaries.unshift(basket);
         setQuery('basket', basket.id);
         renderList();
     }
     $('basket-view').hidden = false;
-    $('selected-title').textContent = basket.title;
+    $('selected-title-text').textContent = basket.title;
+    $('selected-icon').replaceChildren(basketIcon(basket.iconPng));
     $('selected-status').textContent = preview ? labels[basket.status]
         : labels[basket.status] + ' · ' + (basket.organizer ? 'Организатор' : 'Участник');
     $('items').replaceChildren(...items.map(item => itemEntry(item, basket, preview, participantNames)));
@@ -394,11 +417,64 @@ bindSubmit($('open-basket-link'), () => {
     location.assign(target);
 });
 
+async function thumbnail(file) {
+    if (file.size > 12 * 1024 * 1024) throw new Error('Image exceeds 12 MiB');
+    const url = URL.createObjectURL(file);
+    try {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        const size = Math.min(image.naturalWidth, image.naturalHeight);
+        if (!size) throw new Error('Empty image');
+
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 64;
+        canvas.getContext('2d').drawImage(image,
+            (image.naturalWidth - size) / 2, (image.naturalHeight - size) / 2, size, size,
+            0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL('image/png').split(',')[1];
+    } finally {
+        URL.revokeObjectURL(url);
+    }
+}
+
+function showIconPreview(png) {
+    $('basket-icon-preview').replaceChildren(basketIcon(png));
+    $('reset-basket-icon').hidden = !png;
+}
+
+function resetIcon() {
+    $('basket-icon-file').value = '';
+    iconSelection = Promise.resolve(null);
+    showIconPreview(null);
+}
+
+$('basket-icon-file').addEventListener('change', async event => {
+    const file = event.target.files[0];
+    if (!file) return resetIcon();
+    const selection = thumbnail(file);
+    iconSelection = selection;
+    try {
+        const png = await selection;
+        if (iconSelection === selection) showIconPreview(png);
+    } catch {
+        if (iconSelection !== selection) return;
+        resetIcon();
+        tell('Не удалось открыть изображение. Выберите картинку размером до 12 МБ.');
+    }
+});
+
+$('reset-basket-icon').addEventListener('click', resetIcon);
+showIconPreview(null);
+
 bindSubmit($('create-basket'), async form => {
     const title = $('basket-title').value.trim();
     if (!title) return tell('Введите название сбора.');
-    render(await api('/baskets', 'POST', {title}));
+    const iconPng = await iconSelection;
+    render(await api('/baskets', 'POST', {title, iconPng}));
+    $('basket-list').scrollTop = 0;
     form.reset();
+    resetIcon();
     $('selected-title').focus();
     tell('Черновик создан.');
 });
@@ -424,7 +500,9 @@ $('open-basket').addEventListener('click', action($('open-basket'), async () => 
 }));
 
 $('join').addEventListener('click', action($('join'), async () => {
-    render(await api('/baskets/join', 'POST', {inviteCode: invite}));
+    const details = await api('/baskets/join', 'POST', {inviteCode: invite});
+    summaries = await api('/baskets');
+    render(details);
     clearInvite();
     $('selected-title').focus();
     tell('Вы присоединились. Теперь выберите нужные товары.');

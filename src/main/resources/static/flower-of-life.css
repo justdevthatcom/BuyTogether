@@ -1,3 +1,36 @@
+body::before, .basket-icon-default {
+    --flower-circles:
+        radial-gradient(circle at 18.75% 50%, var(--ring)),
+        radial-gradient(circle at 26.563% 63.532%, var(--ring)),
+        radial-gradient(circle at 34.375% 77.063%, var(--ring)),
+        radial-gradient(circle at 26.563% 36.468%, var(--ring)),
+        radial-gradient(circle at 34.375% 50%, var(--ring)),
+        radial-gradient(circle at 42.188% 63.532%, var(--ring)),
+        radial-gradient(circle at 50% 77.063%, var(--ring)),
+        radial-gradient(circle at 34.375% 22.937%, var(--ring)),
+        radial-gradient(circle at 42.188% 36.468%, var(--ring)),
+        radial-gradient(circle at 50% 50%, var(--ring)),
+        radial-gradient(circle at 57.813% 63.532%, var(--ring)),
+        radial-gradient(circle at 65.625% 77.063%, var(--ring)),
+        radial-gradient(circle at 50% 22.937%, var(--ring)),
+        radial-gradient(circle at 57.813% 36.468%, var(--ring)),
+        radial-gradient(circle at 65.625% 50%, var(--ring)),
+        radial-gradient(circle at 73.438% 63.532%, var(--ring)),
+        radial-gradient(circle at 65.625% 22.937%, var(--ring)),
+        radial-gradient(circle at 73.438% 36.468%, var(--ring)),
+        radial-gradient(circle at 81.25% 50%, var(--ring));
+}
+
+.basket-icon-default {
+    --radius: .328125rem;
+    --ring: transparent calc(var(--radius) - .5px),
+        #5687a3 calc(var(--radius) - .2px),
+        #7aa4bb calc(var(--radius) + .25px),
+        transparent calc(var(--radius) + .55px);
+    background-color: #e8f4fa;
+    background-image: var(--flower-circles);
+}
+
 body {
     isolation: isolate;
 }
@@ -43,23 +76,5 @@ body::before {
             var(--face) calc(var(--outer-radius) - .3px),
             var(--shade) calc(var(--outer-radius) + .7px),
             transparent calc(var(--outer-radius) + 1.8px)),
-        radial-gradient(circle at 18.75% 50%, var(--ring)),
-        radial-gradient(circle at 26.563% 63.532%, var(--ring)),
-        radial-gradient(circle at 34.375% 77.063%, var(--ring)),
-        radial-gradient(circle at 26.563% 36.468%, var(--ring)),
-        radial-gradient(circle at 34.375% 50%, var(--ring)),
-        radial-gradient(circle at 42.188% 63.532%, var(--ring)),
-        radial-gradient(circle at 50% 77.063%, var(--ring)),
-        radial-gradient(circle at 34.375% 22.937%, var(--ring)),
-        radial-gradient(circle at 42.188% 36.468%, var(--ring)),
-        radial-gradient(circle at 50% 50%, var(--ring)),
-        radial-gradient(circle at 57.813% 63.532%, var(--ring)),
-        radial-gradient(circle at 65.625% 77.063%, var(--ring)),
-        radial-gradient(circle at 50% 22.937%, var(--ring)),
-        radial-gradient(circle at 57.813% 36.468%, var(--ring)),
-        radial-gradient(circle at 65.625% 50%, var(--ring)),
-        radial-gradient(circle at 73.438% 63.532%, var(--ring)),
-        radial-gradient(circle at 65.625% 22.937%, var(--ring)),
-        radial-gradient(circle at 73.438% 36.468%, var(--ring)),
-        radial-gradient(circle at 81.25% 50%, var(--ring));
+        var(--flower-circles);
 }

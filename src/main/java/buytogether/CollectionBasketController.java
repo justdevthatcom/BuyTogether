@@ -35,7 +35,8 @@ import buytogether.CollectionBasketService.Status;
 @Profile("postgres")
 @RequestMapping("/api/baskets")
 public class CollectionBasketController {
-    public record CreateBasket(@NotBlank @Size(max = 120) String title) {}
+    public record CreateBasket(@NotBlank @Size(max = 120) String title,
+                               @Size(max = BasketIcon.MAX_BASE64_LENGTH) String iconPng) {}
     public record ItemDetails(@NotBlank @Size(max = 120) String title,
                           @NotNull @PositiveOrZero Long amountKopecks) {}
     public record ChangeStatus(@NotNull Status status) {}
@@ -58,7 +59,7 @@ public class CollectionBasketController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Basket create(@Valid @RequestBody CreateBasket basket, HttpServletRequest request) {
-        return baskets.create(userId(request), basket.title());
+        return baskets.create(userId(request), basket.title(), BasketIcon.read(basket.iconPng()));
     }
 
     @GetMapping("/{basketId}")

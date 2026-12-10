@@ -66,7 +66,7 @@ async function main() {
 
         stage = 'create and open a basket';
         await owner.locator('#basket-title').fill(title);
-        await owner.locator('#create-basket button').click();
+        await owner.locator('#create-basket button[type=submit]').click();
         await owner.locator('#selected-title').waitFor();
         assert.equal(await owner.locator('#selected-title').textContent(), title);
         await owner.locator('#item-title').fill('Test coffee');

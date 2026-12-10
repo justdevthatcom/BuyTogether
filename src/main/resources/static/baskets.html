@@ -41,12 +41,18 @@
       <form id="create-basket">
         <label for="basket-title">Название нового сбора</label>
         <input id="basket-title" maxlength="120" placeholder="Например, подписка на сервис" required>
+        <label for="basket-icon-file">Иконка сбора</label>
+        <div class="basket-icon-picker">
+          <span id="basket-icon-preview" aria-hidden="true"></span>
+          <input id="basket-icon-file" type="file" accept="image/*">
+        </div>
+        <button id="reset-basket-icon" class="secondary" type="button" hidden>Вернуть стандартную иконку</button>
         <button type="submit">Создать сбор</button>
       </form>
     </section>
     <section id="basket-view" class="panel" aria-labelledby="selected-title" hidden>
       <p id="selected-status" class="eyebrow"></p>
-      <h2 id="selected-title" tabindex="-1"></h2>
+      <h2 id="selected-title" class="basket-heading" tabindex="-1"><span id="selected-icon" aria-hidden="true"></span><span id="selected-title-text"></span></h2>
       <p id="live-notice" class="live-notice" role="status" aria-live="polite"></p>
       <div id="share-summary" class="share-summary" hidden>
         <p>Ваша доля <strong id="my-total-share" aria-live="polite"></strong></p>
