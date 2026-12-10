@@ -301,21 +301,22 @@ function watchBasket(id) {
         refreshLiveBasket(watch);
     };
     source.addEventListener('open', queueRefresh);
-    const onParticipation = event => {
+    const onBasketChange = event => {
         if (liveBasket !== watch) return;
         const item = selected.items.find(entry => entry.id === event.data);
-        const joined = event.type === 'participant-joined';
-        let message = joined ? 'Участник выбрал товар в этом сборе.' : 'Участник снят с позиции.';
-        if (item) {
-            message = joined
-                ? 'Участник записался на «' + item.title + '».'
-                : 'Участник снят с позиции «' + item.title + '».';
-        }
+        const position = item ? 'позиция «' + item.title + '»' : 'позиция в сборе';
+        const message = {
+            'member-joined': 'Новый участник присоединился к сбору.',
+            'participant-joined': 'Участник записался на ' + (item ? '«' + item.title + '»' : 'товар') + '.',
+            'participant-left': 'Участник снят с позиции' + (item ? ' «' + item.title + '»' : '') + '.',
+            'item-updated': 'Обновлена ' + position + '.'
+        }[event.type];
         $('live-notice').replaceChildren(document.createTextNode(message));
         queueRefresh();
     };
-    source.addEventListener('participant-joined', onParticipation);
-    source.addEventListener('participant-left', onParticipation);
+    for (const event of ['member-joined', 'participant-joined', 'participant-left', 'item-updated']) {
+        source.addEventListener(event, onBasketChange);
+    }
 }
 
 async function refreshLiveBasket(watch) {
@@ -362,7 +363,7 @@ function render(details, preview = false) {
     $('items').replaceChildren(...items.map(item => itemEntry(item, basket, preview, participantNames)));
     $('items-empty').hidden = items.length > 0;
     renderShares(details, preview);
-    watchBasket(!preview && basket.organizer && basket.status === 'OPEN' ? basket.id : null);
+    watchBasket(!preview && basket.status === 'OPEN' ? basket.id : null);
     const draftOwner = !preview && basket.organizer && basket.status === 'DRAFT';
     $('add-item').hidden = !draftOwner;
     const nextButton = $('open-basket');

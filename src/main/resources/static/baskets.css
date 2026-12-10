@@ -79,6 +79,11 @@ h3 { font-size: 1.05rem; }
 .basket-link-controls button { flex: 0 0 2.85rem; margin: 0; font-size: 1.2rem; }
 #feedback:not(:empty) { margin-top: .5rem; }
 .workspace { display: grid; gap: 1rem; margin-top: 1.25rem; align-items: start; }
+.basket-sidebar { display: grid; gap: 1rem; min-width: 0; }
+.panel.create-basket-panel {
+    border-color: #b6d2e4;
+    background: linear-gradient(160deg, #f1f8fd, #fff 65%);
+}
 .panel { display: grid; gap: 1rem; min-width: 0; padding: 1.25rem; border: 1px solid #d5e5ef; border-radius: 1rem; background: white; }
 .invitation { margin-top: 1rem; }
 .eyebrow { color: #395c74; font-size: .9rem; }

@@ -40,7 +40,7 @@ public class CollectionBasketService {
                          long myTotalKopecks, List<MemberShare> participantShares, Status nextStatus,
                          Map<UUID, String> participantNames) {}
 
-    private record Participation(Basket basket, boolean notifyOrganizer) {}
+    private record Change(Basket basket, boolean changed) {}
 
     private record Line(UUID id, String title, long amountKopecks, List<UUID> members) {}
 
@@ -107,17 +107,23 @@ public class CollectionBasketService {
     }
 
     public Basket editItem(UUID userId, UUID id, UUID itemId, String title, long amountKopecks) {
-        return transactions.execute(status -> {
+        String itemTitle = title.strip();
+        Change result = transactions.execute(status -> {
             Row row = lock(id);
             requireOrganizer(row, userId);
             requireItemsEditable(row);
             requireItem(id, itemId);
-            jdbc.update("""
+            int changed = jdbc.update("""
                     UPDATE collection_basket_item SET title = ?, amount_kopecks = ?
                     WHERE basket_id = ? AND id = ?
-                    """, title.strip(), amountKopecks, id, itemId);
-            return view(row, userId);
+                    AND (title, amount_kopecks) IS DISTINCT FROM (?, ?)
+                    """, itemTitle, amountKopecks, id, itemId, itemTitle, amountKopecks);
+            return new Change(view(row, userId), changed > 0);
         });
+        if (result.changed()) {
+            events.itemUpdated(id, itemId);
+        }
+        return result.basket();
     }
 
     public Basket deleteItem(UUID userId, UUID id, UUID itemId) {
@@ -163,11 +169,15 @@ public class CollectionBasketService {
     }
 
     public Basket join(UUID userId, UUID inviteCode) {
-        return transactions.execute(status -> {
+        Change result = transactions.execute(status -> {
             Row row = lockOpenInvitation(inviteCode);
-            addMember(row.id(), userId);
-            return view(row, userId);
+            int inserted = addMember(row.id(), userId);
+            return new Change(view(row, userId), inserted > 0);
         });
+        if (result.changed()) {
+            events.memberJoined(result.basket().basket().id());
+        }
+        return result.basket();
     }
 
     private Row lockOpenInvitation(UUID inviteCode) {
@@ -179,7 +189,7 @@ public class CollectionBasketService {
     }
 
     public Basket setParticipation(UUID userId, UUID id, UUID itemId, boolean participating) {
-        Participation result = transactions.execute(status -> {
+        Change result = transactions.execute(status -> {
             Row row = lock(id);
             requireMember(row, userId);
             requireStatus(row, Status.OPEN);
@@ -193,10 +203,9 @@ public class CollectionBasketService {
             } else {
                 changed = deleteParticipation(id, itemId, userId);
             }
-            boolean notify = changed > 0 && (!participating || !row.organizerId().equals(userId));
-            return new Participation(view(row, userId), notify);
+            return new Change(view(row, userId), changed > 0);
         });
-        if (result.notifyOrganizer()) {
+        if (result.changed()) {
             if (participating) events.participantJoined(id, itemId);
             else events.participantLeft(id, itemId);
         }
@@ -204,26 +213,26 @@ public class CollectionBasketService {
     }
 
     public void verifyEventAccess(UUID userId, UUID id) {
-        transactions.executeWithoutResult(status -> requireOrganizer(lock(id), userId));
+        transactions.executeWithoutResult(status -> requireMember(lock(id), userId));
     }
 
     public Basket removeParticipant(UUID organizerId, UUID id, UUID itemId, UUID participantId) {
-        Participation result = transactions.execute(status -> {
+        Change result = transactions.execute(status -> {
             Row row = lock(id);
             requireOrganizer(row, organizerId);
             requireStatus(row, Status.OPEN);
             requireItem(id, itemId);
             int deleted = deleteParticipation(id, itemId, participantId);
-            return new Participation(view(row, organizerId), deleted > 0);
+            return new Change(view(row, organizerId), deleted > 0);
         });
-        if (result.notifyOrganizer()) {
+        if (result.changed()) {
             events.participantLeft(id, itemId);
         }
         return result.basket();
     }
 
-    private void addMember(UUID basketId, UUID userId) {
-        jdbc.update("""
+    private int addMember(UUID basketId, UUID userId) {
+        return jdbc.update("""
                 INSERT INTO collection_basket_member (basket_id, user_id)
                 VALUES (?, ?) ON CONFLICT DO NOTHING
                 """, basketId, userId);
