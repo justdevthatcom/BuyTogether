@@ -1,0 +1,69 @@
+package buytogether;
+
+import java.io.IOException;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+import jakarta.servlet.http.HttpSession;
+
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+@Component
+@Profile("postgres")
+public class CollectionBasketEvents {
+    private record Listener(SseEmitter emitter, HttpSession session) {}
+
+    private final ConcurrentHashMap<UUID, Set<Listener>> subscriptions = new ConcurrentHashMap<>();
+
+    public SseEmitter subscribe(UUID basketId, HttpSession session) throws IOException {
+        var emitter = new SseEmitter(60_000L);
+        var listener = new Listener(emitter, session);
+        emitter.send(SseEmitter.event().comment("connected"));
+        emitter.onCompletion(() -> remove(basketId, listener));
+        emitter.onError(error -> remove(basketId, listener));
+        emitter.onTimeout(() -> {
+            remove(basketId, listener);
+            emitter.complete();
+        });
+        subscriptions.compute(basketId, (id, current) -> {
+            Set<Listener> listeners = current == null ? ConcurrentHashMap.newKeySet() : current;
+            listeners.add(listener);
+            return listeners;
+        });
+        return emitter;
+    }
+
+    public void participantJoined(UUID basketId, UUID itemId) {
+        for (Listener listener : subscriptions.getOrDefault(basketId, Set.of())) {
+            if (!sessionActive(listener.session())) {
+                remove(basketId, listener);
+                listener.emitter().complete();
+                continue;
+            }
+            try {
+                listener.emitter().send(SseEmitter.event().name("participant-joined").data(itemId.toString()));
+            } catch (IOException | IllegalStateException exception) {
+                remove(basketId, listener);
+            }
+        }
+    }
+
+    private static boolean sessionActive(HttpSession session) {
+        try {
+            session.getCreationTime();
+            return true;
+        } catch (IllegalStateException exception) {
+            return false;
+        }
+    }
+
+    private void remove(UUID basketId, Listener listener) {
+        subscriptions.computeIfPresent(basketId, (id, listeners) -> {
+            listeners.remove(listener);
+            return listeners.isEmpty() ? null : listeners;
+        });
+    }
+}

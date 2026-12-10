@@ -3,6 +3,7 @@ package buytogether;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.context.annotation.Profile;
@@ -15,12 +16,20 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 @Profile("postgres")
 public class CollectionBasketService {
+    private static final ShareCalculator CALCULATOR = new ShareCalculator();
+
     enum Status { DRAFT, OPEN }
 
     public record Summary(UUID id, String title, Status status, boolean organizer) {}
     public record Item(UUID id, String title, long amountKopecks, int participantCount,
-                       boolean joined, List<UUID> participantIds) {}
-    public record Basket(Summary basket, UUID inviteCode, List<Item> items) {}
+                       boolean joined, List<UUID> participantIds, Long myShareKopecks) {}
+    public record MemberShare(UUID userId, long amountKopecks) {}
+    public record Basket(Summary basket, UUID inviteCode, List<Item> items,
+                         long myTotalKopecks, List<MemberShare> participantShares) {}
+
+    private record Participation(Basket basket, boolean notifyOrganizer) {}
+
+    private record Line(UUID id, String title, long amountKopecks, List<UUID> members) {}
 
     private record Row(UUID id, UUID organizerId, UUID inviteCode, String title, Status status) {
         Summary summary(UUID userId) {
@@ -31,9 +40,12 @@ public class CollectionBasketService {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
 
-    public CollectionBasketService(JdbcTemplate jdbc, TransactionTemplate transactions) {
+    private final CollectionBasketEvents events;
+
+    public CollectionBasketService(JdbcTemplate jdbc, TransactionTemplate transactions, CollectionBasketEvents events) {
         this.jdbc = jdbc;
         this.transactions = transactions;
+        this.events = events;
     }
 
     public List<Summary> list(UUID userId) {
@@ -80,6 +92,32 @@ public class CollectionBasketService {
         });
     }
 
+    public Basket editItem(UUID userId, UUID id, UUID itemId, String title, long amountKopecks) {
+        return transactions.execute(status -> {
+            Row row = lock(id);
+            requireOrganizer(row, userId);
+            requireItem(id, itemId);
+            jdbc.update("""
+                    UPDATE collection_basket_item SET title = ?, amount_kopecks = ?
+                    WHERE basket_id = ? AND id = ?
+                    """, title.strip(), amountKopecks, id, itemId);
+            return view(row, userId);
+        });
+    }
+
+    public Basket deleteItem(UUID userId, UUID id, UUID itemId) {
+        return transactions.execute(status -> {
+            Row row = lock(id);
+            requireOrganizer(row, userId);
+            requireItem(id, itemId);
+            jdbc.update("""
+                    DELETE FROM collection_item_participant WHERE basket_id = ? AND item_id = ?
+                    """, id, itemId);
+            jdbc.update("DELETE FROM collection_basket_item WHERE basket_id = ? AND id = ?", id, itemId);
+            return view(row, userId);
+        });
+    }
+
     public Basket open(UUID userId, UUID id) {
         return transactions.execute(status -> {
             Row row = lock(id);
@@ -118,21 +156,31 @@ public class CollectionBasketService {
     }
 
     public Basket setParticipation(UUID userId, UUID id, UUID itemId, boolean participating) {
-        return transactions.execute(status -> {
+        Participation result = transactions.execute(status -> {
             Row row = lock(id);
             requireMember(row, userId);
             requireStatus(row, Status.OPEN);
             requireItem(id, itemId);
+            boolean notifyOrganizer = false;
             if (participating) {
-                jdbc.update("""
+                int inserted = jdbc.update("""
                         INSERT INTO collection_item_participant (basket_id, item_id, user_id)
                         VALUES (?, ?, ?) ON CONFLICT DO NOTHING
                         """, id, itemId, userId);
+                notifyOrganizer = inserted > 0 && !row.organizerId().equals(userId);
             } else {
                 removeParticipant(id, itemId, userId);
             }
-            return view(row, userId);
+            return new Participation(view(row, userId), notifyOrganizer);
         });
+        if (result.notifyOrganizer()) {
+            events.participantJoined(id, itemId);
+        }
+        return result.basket();
+    }
+
+    public void verifyEventAccess(UUID userId, UUID id) {
+        transactions.executeWithoutResult(status -> requireOrganizer(lock(id), userId));
     }
 
     public Basket removeParticipant(UUID organizerId, UUID id, UUID itemId, UUID participantId) {
@@ -216,16 +264,40 @@ public class CollectionBasketService {
                     .add(result.getObject("user_id", UUID.class));
         }, row.id());
 
-        List<Item> items = jdbc.query("""
+        List<Line> lines = jdbc.query("""
                 SELECT id, title, amount_kopecks
                 FROM collection_basket_item WHERE basket_id = ? ORDER BY title, id
                 """, (result, index) -> {
             UUID itemId = result.getObject("id", UUID.class);
-            List<UUID> members = participants.getOrDefault(itemId, List.of());
-            return new Item(itemId, result.getString("title"), result.getLong("amount_kopecks"),
-                    members.size(), members.contains(userId),
-                    summary.organizer() ? List.copyOf(members) : List.of());
+            return new Line(itemId, result.getString("title"), result.getLong("amount_kopecks"),
+                    List.copyOf(participants.getOrDefault(itemId, List.of())));
         }, row.id());
-        return new Basket(summary, summary.organizer() && row.status() == Status.OPEN ? row.inviteCode() : null, items);
+
+        ShareCalculator.Allocation allocation = calculateShares(lines);
+        String viewer = userId.toString();
+        List<Item> items = lines.stream().map(line -> {
+            Long myShare = allocation.byItem().getOrDefault(line.id().toString(), Map.of()).get(viewer);
+            return new Item(line.id(), line.title(), line.amountKopecks(), line.members().size(),
+                    myShare != null, summary.organizer() ? line.members() : List.of(), myShare);
+        }).toList();
+
+        List<MemberShare> totals = summary.organizer() ? allocation.byParticipant().entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(entry -> new MemberShare(UUID.fromString(entry.getKey()), entry.getValue()))
+                .toList() : List.of();
+        UUID inviteCode = summary.organizer() && row.status() == Status.OPEN ? row.inviteCode() : null;
+        return new Basket(summary, inviteCode, items, allocation.byParticipant().getOrDefault(viewer, 0L), totals);
+    }
+
+    private static ShareCalculator.Allocation calculateShares(List<Line> lines) {
+        try {
+            return CALCULATOR.calculate(lines.stream()
+                    .filter(line -> !line.members().isEmpty())
+                    .map(line -> new ShareCalculator.Item(line.id().toString(), line.amountKopecks(),
+                            line.members().stream().map(UUID::toString).toList()))
+                    .toList());
+        } catch (ArithmeticException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Total amount is out of range", exception);
+        }
     }
 }

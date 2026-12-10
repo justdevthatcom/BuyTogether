@@ -8,6 +8,7 @@ let selected = null;
 let account = null;
 let summaries = [];
 let busy = false;
+let liveBasket = null;
 
 const labels = {DRAFT: 'Черновик', OPEN: 'Сбор открыт'};
 const currency = new Intl.NumberFormat('ru-RU', {style: 'currency', currency: 'RUB'});
@@ -58,6 +59,7 @@ function action(button, handler, missingMessage = 'Сбор или товар н
         } finally {
             if (button?.isConnected) button.disabled = false;
             busy = false;
+            if (liveBasket) refreshLiveBasket(liveBasket);
         }
     };
 }
@@ -98,6 +100,62 @@ function renderList() {
     $('list-empty').hidden = entries.length > 0;
 }
 
+function itemData(title, price) {
+    const name = title.trim();
+    const parts = /^(\d{1,11})(?:[.,](\d{1,2}))?$/.exec(price.trim());
+    if (!name || !parts) {
+        tell('Введите название и цену, например 1200,50.');
+        return null;
+    }
+    const amountKopecks = Number(parts[1]) * 100 + Number((parts[2] || '').padEnd(2, '0'));
+    return {title: name, amountKopecks};
+}
+
+function editorField(form, caption, value, maxLength) {
+    const label = document.createElement('label');
+    label.textContent = caption;
+    const input = document.createElement('input');
+    input.value = value;
+    input.maxLength = maxLength;
+    input.required = true;
+    label.append(input);
+    form.append(label);
+    return input;
+}
+
+function editItem(container, item, route, editButton) {
+    const existing = container.querySelector('.item-editor input');
+    if (existing) {
+        existing.focus();
+        return;
+    }
+    const form = document.createElement('form');
+    form.className = 'item-editor';
+    const title = editorField(form, 'Название товара', item.title, 120);
+    const price = editorField(form, 'Цена в рублях',
+        (item.amountKopecks / 100).toFixed(2).replace('.', ','), 14);
+    price.inputMode = 'decimal';
+    const controls = document.createElement('div');
+    controls.className = 'actions';
+    const save = document.createElement('button');
+    save.type = 'submit';
+    save.textContent = 'Сохранить';
+    controls.append(save, makeButton('Отмена', () => {
+        form.remove();
+        editButton.focus();
+    }));
+    form.append(controls);
+    bindSubmit(form, async () => {
+        const data = itemData(title.value, price.value);
+        if (!data) return;
+        render(await api(route, 'PUT', data));
+        $('selected-title').focus();
+        tell('Позиция обновлена.');
+    });
+    container.append(form);
+    title.focus();
+}
+
 function itemEntry(item, basket, preview) {
     const li = document.createElement('li');
     li.className = 'item';
@@ -106,9 +164,31 @@ function itemEntry(item, basket, preview) {
     const details = document.createElement('p');
     details.textContent = currency.format(item.amountKopecks / 100) + ' · Участников: ' + item.participantCount;
     li.append(title, details);
+    if (!preview && item.myShareKopecks != null) {
+        const share = document.createElement('p');
+        share.className = 'item-share';
+        share.textContent = 'Ваша доля: ' + currency.format(item.myShareKopecks / 100);
+        li.append(share);
+    }
+    const itemRoute = '/baskets/' + basket.id + '/items/' + item.id;
+    if (!preview && basket.organizer) {
+        const controls = document.createElement('div');
+        controls.className = 'actions';
+        const edit = makeButton('Редактировать', () => editItem(li, item, itemRoute, edit));
+        const remove = makeButton('Удалить позицию', async () => {
+            const warning = item.participantCount > 0 ? ' Записи участников на этот товар будут удалены.' : '';
+            if (!window.confirm('Удалить позицию «' + item.title + '»?' + warning)) return;
+            render(await api(itemRoute, 'DELETE'));
+            $('selected-title').focus();
+            tell('Позиция удалена.');
+        });
+        remove.classList.add('danger');
+        controls.append(edit, remove);
+        li.append(controls);
+    }
     if (preview || basket.status !== 'OPEN') return li;
 
-    const route = '/baskets/' + basket.id + '/items/' + item.id + '/participants/';
+    const route = itemRoute + '/participants/';
     li.append(makeButton(item.joined ? 'Отказаться от товара' : 'Участвовать', async () => {
         render(await api(route + 'me', item.joined ? 'DELETE' : 'PUT'));
         tell(item.joined ? 'Вы отказались от товара.' : 'Вы участвуете в этой позиции.');
@@ -138,6 +218,75 @@ function setInvitePreview(preview) {
     $('invitation').hidden = !preview;
 }
 
+function renderShares(details, preview) {
+    const {basket, myTotalKopecks, participantShares} = details;
+    const visible = !preview && basket.status === 'OPEN';
+    const rows = visible && basket.organizer ? participantShares.map(share => {
+        const row = document.createElement('li');
+        const user = document.createElement('span');
+        user.textContent = share.userId === account.userId ? 'Вы' : 'Участник ' + share.userId.slice(0, 8);
+        const amount = document.createElement('strong');
+        amount.textContent = currency.format(share.amountKopecks / 100);
+        row.append(user, amount);
+        return row;
+    }) : [];
+    $('share-summary').hidden = !visible;
+    $('my-total-share').textContent = currency.format(myTotalKopecks / 100);
+    $('participant-breakdown').hidden = rows.length === 0;
+    $('participant-shares').replaceChildren(...rows);
+}
+
+function watchBasket(id) {
+    if (liveBasket?.id === id || (!liveBasket && id === null)) return;
+    liveBasket?.source.close();
+    liveBasket = null;
+    $('live-notice').textContent = '';
+    if (!id) return;
+
+    const source = new EventSource('/api/baskets/' + id + '/events');
+    const watch = {id, source, pending: false, refreshing: false};
+    liveBasket = watch;
+    const queueRefresh = () => {
+        watch.pending = true;
+        refreshLiveBasket(watch);
+    };
+    source.addEventListener('open', queueRefresh);
+    source.addEventListener('participant-joined', event => {
+        if (liveBasket !== watch) return;
+        const item = selected.items.find(entry => entry.id === event.data);
+        const message = item
+            ? 'Участник записался на «' + item.title + '».'
+            : 'Участник выбрал товар в этом сборе.';
+        $('live-notice').replaceChildren(document.createTextNode(message));
+        queueRefresh();
+    });
+}
+
+async function refreshLiveBasket(watch) {
+    if (liveBasket !== watch || !watch.pending || watch.refreshing || busy
+            || document.querySelector('.item-editor')) return;
+    watch.pending = false;
+    watch.refreshing = true;
+    try {
+        const details = await api('/baskets/' + watch.id);
+        if (liveBasket !== watch) return;
+        if (busy || document.querySelector('.item-editor')) {
+            watch.pending = true;
+            return;
+        }
+        render(details);
+    } catch (error) {
+        if (liveBasket !== watch) return;
+        if (error.status === 401) {
+            watchBasket(null);
+            login();
+        }
+    } finally {
+        watch.refreshing = false;
+        if (watch.pending) refreshLiveBasket(watch);
+    }
+}
+
 function render(details, preview = false) {
     const {basket, inviteCode, items} = details;
     setInvitePreview(preview);
@@ -155,6 +304,8 @@ function render(details, preview = false) {
         : labels[basket.status] + ' · ' + (basket.organizer ? 'Организатор' : 'Участник');
     $('items').replaceChildren(...items.map(item => itemEntry(item, basket, preview)));
     $('items-empty').hidden = items.length > 0;
+    renderShares(details, preview);
+    watchBasket(!preview && basket.organizer && basket.status === 'OPEN' ? basket.id : null);
     const draftOwner = !preview && basket.organizer && basket.status === 'DRAFT';
     $('add-item').hidden = !draftOwner;
     $('open-basket').hidden = !draftOwner || items.length === 0;
@@ -166,8 +317,7 @@ function render(details, preview = false) {
     }
 }
 
-function onSubmit(id, handler) {
-    const form = $(id);
+function bindSubmit(form, handler) {
     const button = form.querySelector('button[type=submit]');
     form.addEventListener('submit', event => {
         event.preventDefault();
@@ -175,7 +325,7 @@ function onSubmit(id, handler) {
     });
 }
 
-onSubmit('create-basket', async form => {
+bindSubmit($('create-basket'), async form => {
     const title = $('basket-title').value.trim();
     if (!title) return tell('Введите название сбора.');
     render(await api('/baskets', 'POST', {title}));
@@ -184,12 +334,10 @@ onSubmit('create-basket', async form => {
     tell('Черновик создан.');
 });
 
-onSubmit('add-item', async form => {
-    const title = $('item-title').value.trim();
-    const parts = /^(\d{1,11})(?:[.,](\d{1,2}))?$/.exec($('item-price').value.trim());
-    if (!title || !parts) return tell('Введите название и цену, например 1200,50.');
-    const amountKopecks = Number(parts[1]) * 100 + Number((parts[2] || '').padEnd(2, '0'));
-    render(await api('/baskets/' + selected.basket.id + '/items', 'POST', {title, amountKopecks}));
+bindSubmit($('add-item'), async form => {
+    const data = itemData($('item-title').value, $('item-price').value);
+    if (!data) return;
+    render(await api('/baskets/' + selected.basket.id + '/items', 'POST', data));
     form.reset();
     $('item-title').focus();
     tell('Товар добавлен.');

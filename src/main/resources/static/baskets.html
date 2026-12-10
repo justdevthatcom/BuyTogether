@@ -35,6 +35,14 @@
     <section id="basket-view" class="panel" aria-labelledby="selected-title" hidden>
       <p id="selected-status" class="eyebrow"></p>
       <h2 id="selected-title" tabindex="-1"></h2>
+      <p id="live-notice" class="live-notice" role="status" aria-live="polite"></p>
+      <div id="share-summary" class="share-summary" hidden>
+        <p>Ваша доля <strong id="my-total-share" aria-live="polite"></strong></p>
+        <details id="participant-breakdown" hidden>
+          <summary>Доли участников</summary>
+          <ul id="participant-shares"></ul>
+        </details>
+      </div>
       <div id="share" hidden>
         <label for="invite-link">Ссылка-приглашение</label>
         <div class="actions">

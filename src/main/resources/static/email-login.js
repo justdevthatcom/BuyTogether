@@ -7,6 +7,7 @@ const code = document.querySelector('#code');
 const passwordLogin = document.querySelector('#password-login');
 const passwordEmail = document.querySelector('#password-email');
 const loginPassword = document.querySelector('#login-password');
+const accountPassword = document.querySelector('#account-password');
 const setPassword = document.querySelector('#set-password');
 const newPassword = document.querySelector('#new-password');
 const confirmEmail = document.querySelector('#confirm-email');
@@ -36,6 +37,7 @@ function show(section, message) {
     request.hidden = section !== 'request';
     verify.hidden = section !== 'verify';
     passwordLogin.hidden = section !== 'password';
+    accountPassword.hidden = !signedIn;
     setPassword.hidden = !passwordSetupAllowed;
     confirmEmail.hidden = !signedIn || passwordSetupAllowed;
     logout.hidden = !signedIn;

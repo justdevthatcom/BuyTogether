@@ -80,3 +80,30 @@ button:disabled { opacity: .6; cursor: default; }
 }
 
 .workspace.invite-preview { grid-template-columns: minmax(0, 1fr); }
+
+.item-editor { margin-top: .75rem; }
+.item-editor input { display: block; margin-top: .25rem; }
+button.danger { background: #faebed; color: #812c39; }
+button.danger:hover { background: #f5dce1; }
+
+.share-summary {
+    display: grid;
+    gap: .55rem;
+    padding: .8rem;
+    border-radius: .75rem;
+    background: #eaf5fb;
+    color: #163d59;
+}
+.share-summary p, #participant-shares li { display: flex; justify-content: space-between; gap: .75rem; }
+#participant-shares { display: grid; gap: .35rem; margin-top: .5rem; }
+#participant-breakdown summary { cursor: pointer; }
+.item .item-share { color: #163d59; font-weight: 650; }
+
+.live-notice:empty { display: none; }
+.live-notice {
+    padding: .65rem .8rem;
+    border-left: 3px solid #12629c;
+    border-radius: .4rem;
+    background: #eaf5fb;
+    color: #163d59;
+}

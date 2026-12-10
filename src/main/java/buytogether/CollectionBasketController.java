@@ -1,9 +1,11 @@
 package buytogether;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -12,6 +14,7 @@ import jakarta.validation.constraints.Size;
 
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,6 +25,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
 import buytogether.CollectionBasketService.Basket;
 import buytogether.CollectionBasketService.Summary;
 
@@ -30,14 +35,17 @@ import buytogether.CollectionBasketService.Summary;
 @RequestMapping("/api/baskets")
 public class CollectionBasketController {
     public record CreateBasket(@NotBlank @Size(max = 120) String title) {}
-    public record AddItem(@NotBlank @Size(max = 120) String title,
+    public record ItemDetails(@NotBlank @Size(max = 120) String title,
                           @NotNull @PositiveOrZero Long amountKopecks) {}
     public record Join(@NotNull UUID inviteCode) {}
 
     private final CollectionBasketService baskets;
 
-    public CollectionBasketController(CollectionBasketService baskets) {
+    private final CollectionBasketEvents events;
+
+    public CollectionBasketController(CollectionBasketService baskets, CollectionBasketEvents events) {
         this.baskets = baskets;
+        this.events = events;
     }
 
     @GetMapping
@@ -56,11 +64,29 @@ public class CollectionBasketController {
         return baskets.load(userId(request), basketId);
     }
 
+    @GetMapping(path = "/{basketId}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter events(@PathVariable UUID basketId, HttpServletRequest request) throws IOException {
+        HttpSession session = request.getSession(false);
+        baskets.verifyEventAccess(userId(request), basketId);
+        return events.subscribe(basketId, session);
+    }
+
     @PostMapping("/{basketId}/items")
     @ResponseStatus(HttpStatus.CREATED)
-    public Basket addItem(@PathVariable UUID basketId, @Valid @RequestBody AddItem item,
+    public Basket addItem(@PathVariable UUID basketId, @Valid @RequestBody ItemDetails item,
                           HttpServletRequest request) {
         return baskets.addItem(userId(request), basketId, item.title(), item.amountKopecks());
+    }
+
+    @PutMapping("/{basketId}/items/{itemId}")
+    public Basket editItem(@PathVariable UUID basketId, @PathVariable UUID itemId,
+                           @Valid @RequestBody ItemDetails item, HttpServletRequest request) {
+        return baskets.editItem(userId(request), basketId, itemId, item.title(), item.amountKopecks());
+    }
+
+    @DeleteMapping("/{basketId}/items/{itemId}")
+    public Basket deleteItem(@PathVariable UUID basketId, @PathVariable UUID itemId, HttpServletRequest request) {
+        return baskets.deleteItem(userId(request), basketId, itemId);
     }
 
     @PutMapping("/{basketId}/open")
