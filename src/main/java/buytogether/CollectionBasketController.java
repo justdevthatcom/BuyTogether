@@ -68,6 +68,11 @@ public class CollectionBasketController {
         return baskets.open(userId(request), basketId);
     }
 
+    @GetMapping("/invitations/{inviteCode}")
+    public Basket previewInvitation(@PathVariable UUID inviteCode, HttpServletRequest request) {
+        return baskets.previewInvitation(userId(request), inviteCode);
+    }
+
     @PostMapping("/join")
     public Basket join(@Valid @RequestBody Join invitation, HttpServletRequest request) {
         return baskets.join(userId(request), invitation.inviteCode());

@@ -16,13 +16,42 @@
     button { border: 0; padding: .65rem 1rem; background: #12629c; color: white; cursor: pointer; }
     button:disabled { opacity: .6; }
     button.secondary { background: #e5eff7; color: #163d59; }
+    .baskets-cta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .75rem;
+      min-height: 3.25rem;
+      margin-block: 1rem .75rem;
+      padding: .55rem .65rem .55rem 1rem;
+      border-radius: .8rem;
+      background: linear-gradient(110deg, #0d568f, #116da8);
+      box-shadow: 0 5px 14px #0e588c38;
+      color: #fff;
+      font-weight: 650;
+      text-decoration: none;
+    }
+    .baskets-cta:hover { background: linear-gradient(110deg, #0b4879, #0f6096); }
+    .baskets-cta:active { box-shadow: 0 2px 6px #0e588c38; }
+    .baskets-cta:focus-visible { outline: 2px solid #12629c; outline-offset: 3px; }
+    .baskets-cta-arrow {
+      display: grid;
+      place-items: center;
+      width: 2.1rem;
+      height: 2.1rem;
+      border-radius: .55rem;
+      background: #ffffff26;
+      font-size: 1.2rem;
+    }
     p { line-height: 1.5; overflow-wrap: anywhere; }
     [hidden] { display: none !important; }
   </style>
+  <link rel="stylesheet" href="/flower-of-life.css">
+  <link rel="stylesheet" href="/headings.css">
 </head>
 <body>
 <main>
-  <h1>Совместная покупка</h1>
+  <h1 class="page-title login-title"><span class="site-mark" aria-hidden="true"></span><span>Совместная покупка</span></h1>
   <p id="status" role="status" aria-live="polite"></p>
   <form id="request">
     <label for="email">Email</label>
@@ -36,7 +65,10 @@
     <button type="submit">Войти</button>
     <button id="back" class="secondary" type="button">Изменить email или запросить код ещё раз</button>
   </form>
-  <a id="baskets-link" href="/baskets.html" hidden>Мои сборы</a>
+  <a id="baskets-link" class="baskets-cta" href="/baskets.html" hidden>
+    <span>Мои сборы</span>
+    <span class="baskets-cta-arrow" aria-hidden="true">&#8594;</span>
+  </a>
   <button id="logout" class="secondary" type="button" hidden>Выйти</button>
   <noscript>Для входа включите JavaScript в браузере.</noscript>
 </main>

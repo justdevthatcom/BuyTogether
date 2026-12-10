@@ -71,7 +71,6 @@ function setQuery(key, value) {
 function clearInvite() {
     invite = null;
     setQuery('invite', null);
-    $('invitation').hidden = true;
 }
 
 function makeButton(label, handler) {
@@ -99,7 +98,7 @@ function renderList() {
     $('list-empty').hidden = entries.length > 0;
 }
 
-function itemEntry(item, basket) {
+function itemEntry(item, basket, preview) {
     const li = document.createElement('li');
     li.className = 'item';
     const title = document.createElement('strong');
@@ -107,7 +106,7 @@ function itemEntry(item, basket) {
     const details = document.createElement('p');
     details.textContent = currency.format(item.amountKopecks / 100) + ' · Участников: ' + item.participantCount;
     li.append(title, details);
-    if (basket.status !== 'OPEN') return li;
+    if (preview || basket.status !== 'OPEN') return li;
 
     const route = '/baskets/' + basket.id + '/items/' + item.id + '/participants/';
     li.append(makeButton(item.joined ? 'Отказаться от товара' : 'Участвовать', async () => {
@@ -133,24 +132,34 @@ function itemEntry(item, basket) {
     return li;
 }
 
-function render(details) {
-    selected = details;
+function setInvitePreview(preview) {
+    $('workspace').classList.toggle('invite-preview', preview);
+    $('collection').hidden = preview;
+    $('invitation').hidden = !preview;
+}
+
+function render(details, preview = false) {
     const {basket, inviteCode, items} = details;
-    const index = summaries.findIndex(summary => summary.id === basket.id);
-    if (index >= 0) summaries[index] = basket;
-    else summaries.push(basket);
-    setQuery('basket', basket.id);
-    renderList();
+    setInvitePreview(preview);
+    if (!preview) {
+        selected = details;
+        const index = summaries.findIndex(summary => summary.id === basket.id);
+        if (index >= 0) summaries[index] = basket;
+        else summaries.push(basket);
+        setQuery('basket', basket.id);
+        renderList();
+    }
     $('basket-view').hidden = false;
     $('selected-title').textContent = basket.title;
-    $('selected-status').textContent = labels[basket.status] + ' · ' + (basket.organizer ? 'Организатор' : 'Участник');
-    $('items').replaceChildren(...items.map(item => itemEntry(item, basket)));
+    $('selected-status').textContent = preview ? labels[basket.status]
+        : labels[basket.status] + ' · ' + (basket.organizer ? 'Организатор' : 'Участник');
+    $('items').replaceChildren(...items.map(item => itemEntry(item, basket, preview)));
     $('items-empty').hidden = items.length > 0;
-    const draftOwner = basket.organizer && basket.status === 'DRAFT';
+    const draftOwner = !preview && basket.organizer && basket.status === 'DRAFT';
     $('add-item').hidden = !draftOwner;
     $('open-basket').hidden = !draftOwner || items.length === 0;
-    $('share').hidden = !inviteCode;
-    if (inviteCode) {
+    $('share').hidden = preview || !inviteCode;
+    if (!preview && inviteCode) {
         const link = new URL('/baskets.html', location.origin);
         link.searchParams.set('invite', inviteCode);
         $('invite-link').value = link.href;
@@ -200,7 +209,15 @@ $('join').addEventListener('click', action($('join'), async () => {
 }, 'Приглашение недействительно или сбор недоступен.'));
 
 $('dismiss').addEventListener('click', () => {
-    if (!busy) clearInvite();
+    if (busy) return;
+    clearInvite();
+    setInvitePreview(false);
+    if (selected) render(selected);
+    else {
+        $('basket-view').hidden = true;
+        setQuery('basket', null);
+    }
+    $('basket-title').focus();
 });
 
 $('copy-invite').addEventListener('click', async () => {
@@ -230,12 +247,15 @@ async function start() {
     $('workspace').hidden = false;
     if (invite) {
         if (uuid.test(invite)) {
-            $('invitation').hidden = false;
-            $('join').focus();
-        } else {
-            clearInvite();
-            tell('Приглашение недействительно.');
+            await action(null, async () => {
+                const details = await api('/baskets/invitations/' + invite);
+                render(details, true);
+                $('selected-title').focus();
+            }, 'Приглашение недействительно или сбор недоступен.')();
+            return;
         }
+        clearInvite();
+        tell('Приглашение недействительно.');
     }
 
     const basketId = page.searchParams.get('basket');

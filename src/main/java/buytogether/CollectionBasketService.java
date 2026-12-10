@@ -97,15 +97,24 @@ public class CollectionBasketService {
         });
     }
 
+    public Basket previewInvitation(UUID userId, UUID inviteCode) {
+        return transactions.execute(status -> view(lockOpenInvitation(inviteCode), userId));
+    }
+
     public Basket join(UUID userId, UUID inviteCode) {
         return transactions.execute(status -> {
-            Row row = findAndLock("invite_code", inviteCode);
-            if (row.status() != Status.OPEN) {
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Invitation not found");
-            }
+            Row row = lockOpenInvitation(inviteCode);
             addMember(row.id(), userId);
             return view(row, userId);
         });
+    }
+
+    private Row lockOpenInvitation(UUID inviteCode) {
+        Row row = findAndLock("invite_code", inviteCode);
+        if (row.status() != Status.OPEN) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Invitation not found");
+        }
+        return row;
     }
 
     public Basket setParticipation(UUID userId, UUID id, UUID itemId, boolean participating) {

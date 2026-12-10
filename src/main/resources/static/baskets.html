@@ -7,27 +7,28 @@
   <title>Сборы · Совместная покупка</title>
   <link rel="stylesheet" href="/baskets.css">
   <script src="/baskets.js" defer></script>
+  <link rel="stylesheet" href="/flower-of-life.css">
+  <link rel="stylesheet" href="/headings.css">
 </head>
 <body>
-<header class="topbar"><span class="brand">Совместная покупка</span><a href="/login.html">Аккаунт</a></header>
+<header class="topbar">
+  <span class="site-brand"><span class="site-mark" aria-hidden="true"></span><span>Совместная покупка</span></span>
+  <a class="account-link" href="/login.html">
+    <span class="account-icon" aria-hidden="true"></span>
+    <span>Аккаунт</span>
+  </a>
+</header>
 <main>
-  <h1>Сборы</h1>
+  <h1 class="page-title baskets-title">Сборы</h1>
   <p id="feedback" role="status" aria-live="polite">Загрузка…</p>
-  <section id="invitation" class="panel invitation" aria-labelledby="invite-title" hidden>
-    <h2 id="invite-title">Приглашение в сбор</h2>
-    <div class="actions">
-      <button id="join" type="button">Присоединиться</button>
-      <button id="dismiss" class="secondary" type="button">Отмена</button>
-    </div>
-  </section>
   <div id="workspace" class="workspace" hidden>
-    <section class="panel collection" aria-labelledby="list-title">
-      <h2 id="list-title">Мои сборы</h2>
+    <section id="collection" class="panel collection" aria-labelledby="list-title">
+      <h2 id="list-title" class="section-title"><span class="lotus-mark" aria-hidden="true"></span>Мои сборы</h2>
       <ul id="basket-list" class="basket-list"></ul>
       <p id="list-empty">Здесь появятся сборы, которые вы создали или к которым присоединились.</p>
       <form id="create-basket">
         <label for="basket-title">Название нового сбора</label>
-        <input id="basket-title" maxlength="120" placeholder="Например, кофе и чай" required>
+        <input id="basket-title" maxlength="120" placeholder="Например, подписка на сервис" required>
         <button type="submit">Создать сбор</button>
       </form>
     </section>
@@ -41,9 +42,13 @@
           <button id="copy-invite" class="secondary" type="button">Копировать</button>
         </div>
       </div>
-      <h3>Товары</h3>
+      <h3 class="section-title"><span class="lotus-mark" aria-hidden="true"></span>Товары</h3>
       <ul id="items" class="items"></ul>
       <p id="items-empty">В сборе пока нет товаров.</p>
+      <div id="invitation" class="actions" hidden>
+        <button id="join" type="button">Присоединиться</button>
+        <button id="dismiss" class="secondary" type="button">Отмена</button>
+      </div>
       <form id="add-item" hidden>
         <label for="item-title">Название товара</label>
         <input id="item-title" maxlength="120" required>

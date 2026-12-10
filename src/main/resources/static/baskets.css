@@ -8,12 +8,46 @@
 body { margin: 0; }
 [hidden] { display: none !important; }
 .topbar, main { width: min(100% - 2rem, 64rem); margin-inline: auto; }
-.topbar { padding-block: 1.15rem; display: flex; justify-content: space-between; align-items: center; }
-.brand { font-weight: 750; letter-spacing: -.025em; }
+.topbar { padding-block: 1.15rem; display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
 a { color: #12629c; }
+.account-link {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: .55rem;
+    min-height: 2.75rem;
+    padding: .3rem .8rem .3rem .35rem;
+    border: 1px solid #c9dfe9;
+    border-radius: .8rem;
+    background: linear-gradient(135deg, #fff, #edf6fb);
+    box-shadow: 0 3px 10px #1947731c;
+    color: #163d59;
+    font-size: .92rem;
+    font-weight: 650;
+    text-decoration: none;
+}
+.account-link:hover { background: #e2f0f9; border-color: #9fbfd2; }
+.account-link:active { box-shadow: 0 1px 3px #19477324; }
+.account-icon {
+    position: relative;
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: .55rem;
+    background: linear-gradient(145deg, #0d568f, #1677b4);
+    color: #fff;
+}
+.account-icon::before, .account-icon::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    background: currentColor;
+}
+.account-icon::before { top: .4rem; width: .44rem; height: .44rem; border-radius: 50%; }
+.account-icon::after { top: .95rem; width: .86rem; height: .48rem; border-radius: .55rem .55rem .2rem .2rem; }
+
 main { padding-block: .75rem 3rem; }
 h1, h2, h3, p { margin: 0; overflow-wrap: anywhere; }
-h1 { font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.04em; }
 h2 { font-size: 1.35rem; }
 h3 { font-size: 1.05rem; }
 #feedback:not(:empty) { margin-top: .5rem; }
@@ -34,6 +68,7 @@ form { display: grid; gap: .45rem; }
 form button { margin-top: .25rem; }
 input, button { font: inherit; border-radius: .65rem; min-height: 2.75rem; padding: .5rem .75rem; }
 input { width: 100%; border: 1px solid #7691a3; color: inherit; }
+#basket-title::placeholder { font-size: .9rem; }
 button { border: 0; background: #12629c; color: white; cursor: pointer; }
 button.secondary { background: #e5eff7; color: #163d59; }
 button:disabled { opacity: .6; cursor: default; }
@@ -43,3 +78,5 @@ button:disabled { opacity: .6; cursor: default; }
 @media (min-width: 48rem) {
     .workspace { grid-template-columns: minmax(15rem, 1fr) minmax(0, 2fr); }
 }
+
+.workspace.invite-preview { grid-template-columns: minmax(0, 1fr); }

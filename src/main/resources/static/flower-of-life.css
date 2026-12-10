@@ -1,0 +1,65 @@
+body {
+    isolation: isolate;
+}
+
+body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse at 30% 20%, #faffff 0%, transparent 58%),
+        radial-gradient(ellipse at 62% 65%, #d2e4f0 0%, transparent 66%);
+}
+
+body::before {
+    --radius: clamp(72px, min(12vw, 14vh), 154px);
+    --outer-radius: calc(3 * var(--radius));
+    --highlight: #f7fcff;
+    --face: #a4c1d3;
+    --shade: #688fa9;
+    --ring: transparent calc(var(--radius) - 1.65px),
+        var(--highlight) calc(var(--radius) - 1.05px),
+        var(--face) calc(var(--radius) - .25px),
+        var(--shade) calc(var(--radius) + .6px),
+        transparent calc(var(--radius) + 1.45px);
+    content: "";
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    width: calc(6.4 * var(--radius));
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: -1;
+    opacity: .67;
+    filter: drop-shadow(-.45px -1px 0 #ffffffbf)
+        drop-shadow(1.1px 2px 1.3px #3a64884d)
+        drop-shadow(2px 5px 5px #3a648826);
+    background:
+        radial-gradient(circle at center, transparent calc(var(--outer-radius) - 2px),
+            var(--highlight) calc(var(--outer-radius) - 1.3px),
+            var(--face) calc(var(--outer-radius) - .3px),
+            var(--shade) calc(var(--outer-radius) + .7px),
+            transparent calc(var(--outer-radius) + 1.8px)),
+        radial-gradient(circle at 18.75% 50%, var(--ring)),
+        radial-gradient(circle at 26.563% 63.532%, var(--ring)),
+        radial-gradient(circle at 34.375% 77.063%, var(--ring)),
+        radial-gradient(circle at 26.563% 36.468%, var(--ring)),
+        radial-gradient(circle at 34.375% 50%, var(--ring)),
+        radial-gradient(circle at 42.188% 63.532%, var(--ring)),
+        radial-gradient(circle at 50% 77.063%, var(--ring)),
+        radial-gradient(circle at 34.375% 22.937%, var(--ring)),
+        radial-gradient(circle at 42.188% 36.468%, var(--ring)),
+        radial-gradient(circle at 50% 50%, var(--ring)),
+        radial-gradient(circle at 57.813% 63.532%, var(--ring)),
+        radial-gradient(circle at 65.625% 77.063%, var(--ring)),
+        radial-gradient(circle at 50% 22.937%, var(--ring)),
+        radial-gradient(circle at 57.813% 36.468%, var(--ring)),
+        radial-gradient(circle at 65.625% 50%, var(--ring)),
+        radial-gradient(circle at 73.438% 63.532%, var(--ring)),
+        radial-gradient(circle at 65.625% 22.937%, var(--ring)),
+        radial-gradient(circle at 73.438% 36.468%, var(--ring)),
+        radial-gradient(circle at 81.25% 50%, var(--ring));
+}
