@@ -182,20 +182,21 @@ public class CollectionBasketService {
             requireMember(row, userId);
             requireStatus(row, Status.OPEN);
             requireItem(id, itemId);
-            boolean notifyOrganizer = false;
+            int changed;
             if (participating) {
-                int inserted = jdbc.update("""
+                changed = jdbc.update("""
                         INSERT INTO collection_item_participant (basket_id, item_id, user_id)
                         VALUES (?, ?, ?) ON CONFLICT DO NOTHING
                         """, id, itemId, userId);
-                notifyOrganizer = inserted > 0 && !row.organizerId().equals(userId);
             } else {
-                removeParticipant(id, itemId, userId);
+                changed = deleteParticipation(id, itemId, userId);
             }
-            return new Participation(view(row, userId), notifyOrganizer);
+            boolean notify = changed > 0 && (!participating || !row.organizerId().equals(userId));
+            return new Participation(view(row, userId), notify);
         });
         if (result.notifyOrganizer()) {
-            events.participantJoined(id, itemId);
+            if (participating) events.participantJoined(id, itemId);
+            else events.participantLeft(id, itemId);
         }
         return result.basket();
     }
@@ -205,14 +206,18 @@ public class CollectionBasketService {
     }
 
     public Basket removeParticipant(UUID organizerId, UUID id, UUID itemId, UUID participantId) {
-        return transactions.execute(status -> {
+        Participation result = transactions.execute(status -> {
             Row row = lock(id);
             requireOrganizer(row, organizerId);
             requireStatus(row, Status.OPEN);
             requireItem(id, itemId);
-            removeParticipant(id, itemId, participantId);
-            return view(row, organizerId);
+            int deleted = deleteParticipation(id, itemId, participantId);
+            return new Participation(view(row, organizerId), deleted > 0);
         });
+        if (result.notifyOrganizer()) {
+            events.participantLeft(id, itemId);
+        }
+        return result.basket();
     }
 
     private void addMember(UUID basketId, UUID userId) {
@@ -222,8 +227,8 @@ public class CollectionBasketService {
                 """, basketId, userId);
     }
 
-    private void removeParticipant(UUID basketId, UUID itemId, UUID userId) {
-        jdbc.update("""
+    private int deleteParticipation(UUID basketId, UUID itemId, UUID userId) {
+        return jdbc.update("""
                 DELETE FROM collection_item_participant
                 WHERE basket_id = ? AND item_id = ? AND user_id = ?
                 """, basketId, itemId, userId);

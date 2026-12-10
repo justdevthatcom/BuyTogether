@@ -269,15 +269,21 @@ function watchBasket(id) {
         refreshLiveBasket(watch);
     };
     source.addEventListener('open', queueRefresh);
-    source.addEventListener('participant-joined', event => {
+    const onParticipation = event => {
         if (liveBasket !== watch) return;
         const item = selected.items.find(entry => entry.id === event.data);
-        const message = item
-            ? 'Участник записался на «' + item.title + '».'
-            : 'Участник выбрал товар в этом сборе.';
+        const joined = event.type === 'participant-joined';
+        let message = joined ? 'Участник выбрал товар в этом сборе.' : 'Участник снят с позиции.';
+        if (item) {
+            message = joined
+                ? 'Участник записался на «' + item.title + '».'
+                : 'Участник снят с позиции «' + item.title + '».';
+        }
         $('live-notice').replaceChildren(document.createTextNode(message));
         queueRefresh();
-    });
+    };
+    source.addEventListener('participant-joined', onParticipation);
+    source.addEventListener('participant-left', onParticipation);
 }
 
 async function refreshLiveBasket(watch) {
@@ -345,6 +351,38 @@ function bindSubmit(form, handler) {
         action(button, () => handler(form))();
     });
 }
+
+function basketAddress(value) {
+    let candidate;
+    try {
+        candidate = new URL(value.trim(), page);
+    } catch {
+        return null;
+    }
+    const localHosts = ['localhost', '127.0.0.1', '[::1]'];
+    const sameLocalServer = localHosts.includes(page.hostname) && localHosts.includes(candidate.hostname)
+        && candidate.protocol === page.protocol && candidate.port === page.port;
+    if ((candidate.origin !== page.origin && !sameLocalServer)
+            || candidate.pathname !== '/baskets.html' || candidate.username || candidate.password) return null;
+
+    const key = candidate.searchParams.has('invite') ? 'invite' : 'basket';
+    const id = candidate.searchParams.get(key);
+    if (!id || !uuid.test(id)) return null;
+    const target = new URL('/baskets.html', page.origin);
+    target.searchParams.set(key, id);
+    return target;
+}
+
+bindSubmit($('open-basket-link'), () => {
+    const field = $('basket-address');
+    const target = basketAddress(field.value);
+    if (!target) {
+        tell('Вставьте действительную ссылку на сбор из этого приложения.');
+        field.focus();
+        return;
+    }
+    location.assign(target);
+});
 
 bindSubmit($('create-basket'), async form => {
     const title = $('basket-title').value.trim();
@@ -420,6 +458,7 @@ async function start() {
     }
     tell('');
     renderList();
+    $('open-basket-link').hidden = false;
     $('workspace').hidden = false;
     if (invite) {
         if (uuid.test(invite)) {

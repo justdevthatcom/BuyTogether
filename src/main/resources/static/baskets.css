@@ -64,6 +64,11 @@ main { padding-block: .75rem 3rem; }
 h1, h2, h3, p { margin: 0; overflow-wrap: anywhere; }
 h2 { font-size: 1.35rem; }
 h3 { font-size: 1.05rem; }
+.basket-link-form { max-width: 39rem; margin-top: 1.15rem; }
+.basket-link-form label { color: #163d59; font-size: .9rem; font-weight: 650; }
+.basket-link-controls { display: flex; gap: .45rem; }
+.basket-link-controls input { flex: 1 1 0; min-width: 0; }
+.basket-link-controls button { flex: 0 0 2.85rem; margin: 0; font-size: 1.2rem; }
 #feedback:not(:empty) { margin-top: .5rem; }
 .workspace { display: grid; gap: 1rem; margin-top: 1.25rem; align-items: start; }
 .panel { display: grid; gap: 1rem; min-width: 0; padding: 1.25rem; border: 1px solid #d5e5ef; border-radius: 1rem; background: white; }

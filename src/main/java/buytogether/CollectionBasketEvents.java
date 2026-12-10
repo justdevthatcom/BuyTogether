@@ -37,6 +37,14 @@ public class CollectionBasketEvents {
     }
 
     public void participantJoined(UUID basketId, UUID itemId) {
+        publish(basketId, itemId, "participant-joined");
+    }
+
+    public void participantLeft(UUID basketId, UUID itemId) {
+        publish(basketId, itemId, "participant-left");
+    }
+
+    private void publish(UUID basketId, UUID itemId, String eventName) {
         for (Listener listener : subscriptions.getOrDefault(basketId, Set.of())) {
             if (!sessionActive(listener.session())) {
                 remove(basketId, listener);
@@ -44,7 +52,7 @@ public class CollectionBasketEvents {
                 continue;
             }
             try {
-                listener.emitter().send(SseEmitter.event().name("participant-joined").data(itemId.toString()));
+                listener.emitter().send(SseEmitter.event().name(eventName).data(itemId.toString()));
             } catch (IOException | IllegalStateException exception) {
                 remove(basketId, listener);
             }

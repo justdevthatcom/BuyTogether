@@ -23,6 +23,14 @@
 </header>
 <main>
   <h1 class="page-title baskets-title">Сборы</h1>
+  <form id="open-basket-link" class="basket-link-form" hidden>
+    <label for="basket-address">Ссылка на сбор</label>
+    <div class="basket-link-controls">
+      <input id="basket-address" inputmode="url" autocomplete="off" spellcheck="false"
+             placeholder="Вставьте ссылку" required>
+      <button type="submit" aria-label="Перейти к сбору" title="Перейти к сбору"><span aria-hidden="true">→</span></button>
+    </div>
+  </form>
   <p id="feedback" role="status" aria-live="polite">Загрузка…</p>
   <div id="workspace" class="workspace" hidden>
     <section id="collection" class="panel collection" aria-labelledby="list-title">
