@@ -383,6 +383,8 @@ $('copy-invite').addEventListener('click', async () => {
 async function start() {
     try {
         account = await api('/auth/email/session');
+        $('account-email').textContent = account.email;
+        $('account-email').hidden = !account.email;
         summaries = await api('/baskets');
     } catch (error) {
         if (error.status === 401) login();
