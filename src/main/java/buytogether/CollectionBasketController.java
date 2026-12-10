@@ -29,6 +29,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import buytogether.CollectionBasketService.Basket;
 import buytogether.CollectionBasketService.Summary;
+import buytogether.CollectionBasketService.Status;
 
 @RestController
 @Profile("postgres")
@@ -37,6 +38,7 @@ public class CollectionBasketController {
     public record CreateBasket(@NotBlank @Size(max = 120) String title) {}
     public record ItemDetails(@NotBlank @Size(max = 120) String title,
                           @NotNull @PositiveOrZero Long amountKopecks) {}
+    public record ChangeStatus(@NotNull Status status) {}
     public record Join(@NotNull UUID inviteCode) {}
 
     private final CollectionBasketService baskets;
@@ -92,6 +94,12 @@ public class CollectionBasketController {
     @PutMapping("/{basketId}/open")
     public Basket open(@PathVariable UUID basketId, HttpServletRequest request) {
         return baskets.open(userId(request), basketId);
+    }
+
+    @PutMapping("/{basketId}/status")
+    public Basket changeStatus(@PathVariable UUID basketId, @Valid @RequestBody ChangeStatus change,
+                               HttpServletRequest request) {
+        return baskets.changeStatus(userId(request), basketId, change.status());
     }
 
     @GetMapping("/invitations/{inviteCode}")

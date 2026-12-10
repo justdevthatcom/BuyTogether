@@ -10,7 +10,19 @@ let summaries = [];
 let busy = false;
 let liveBasket = null;
 
-const labels = {DRAFT: 'Черновик', OPEN: 'Сбор открыт'};
+const labels = {
+    DRAFT: 'Черновик',
+    OPEN: 'Идёт регистрация',
+    REGISTRATION_CLOSED: 'Регистрация окончена',
+    PAID: 'Оплачен',
+    COMPLETED: 'Завершён'
+};
+const statusActions = {
+    OPEN: 'Открыть регистрацию',
+    REGISTRATION_CLOSED: 'Окончить регистрацию',
+    PAID: 'Отметить как оплаченный',
+    COMPLETED: 'Завершить сбор'
+};
 const currency = new Intl.NumberFormat('ru-RU', {style: 'currency', currency: 'RUB'});
 
 function tell(message) {
@@ -54,7 +66,13 @@ function action(button, handler, missingMessage = 'Сбор или товар н
             if (error.status === 401) login();
             else if (error.status === 404) tell(missingMessage);
             else if (error.status === 403) tell('Это действие доступно только организатору.');
-            else if (error.status === 409) tell('Действие недоступно в текущем состоянии сбора.');
+            else if (error.status === 409) {
+                if (selected) {
+                    const latest = await api('/baskets/' + selected.basket.id).catch(() => null);
+                    if (latest && latest.basket.status !== selected.basket.status) render(latest);
+                }
+                tell('Действие недоступно в текущем состоянии сбора.');
+            }
             else tell('Не удалось выполнить действие. Попробуйте ещё раз.');
         } finally {
             if (button?.isConnected) button.disabled = false;
@@ -171,7 +189,7 @@ function itemEntry(item, basket, preview) {
         li.append(share);
     }
     const itemRoute = '/baskets/' + basket.id + '/items/' + item.id;
-    if (!preview && basket.organizer) {
+    if (!preview && basket.organizer && ['DRAFT', 'OPEN'].includes(basket.status)) {
         const controls = document.createElement('div');
         controls.className = 'actions';
         const edit = makeButton('Редактировать', () => editItem(li, item, itemRoute, edit));
@@ -220,7 +238,7 @@ function setInvitePreview(preview) {
 
 function renderShares(details, preview) {
     const {basket, myTotalKopecks, participantShares} = details;
-    const visible = !preview && basket.status === 'OPEN';
+    const visible = !preview && basket.status !== 'DRAFT';
     const rows = visible && basket.organizer ? participantShares.map(share => {
         const row = document.createElement('li');
         const user = document.createElement('span');
@@ -288,7 +306,7 @@ async function refreshLiveBasket(watch) {
 }
 
 function render(details, preview = false) {
-    const {basket, inviteCode, items} = details;
+    const {basket, inviteCode, items, nextStatus} = details;
     setInvitePreview(preview);
     if (!preview) {
         selected = details;
@@ -308,7 +326,10 @@ function render(details, preview = false) {
     watchBasket(!preview && basket.organizer && basket.status === 'OPEN' ? basket.id : null);
     const draftOwner = !preview && basket.organizer && basket.status === 'DRAFT';
     $('add-item').hidden = !draftOwner;
-    $('open-basket').hidden = !draftOwner || items.length === 0;
+    const nextButton = $('open-basket');
+    nextButton.hidden = preview || !nextStatus || (draftOwner && items.length === 0);
+    nextButton.textContent = statusActions[nextStatus] ?? '';
+    if (preview || !inviteCode) $('invite-link').value = '';
     $('share').hidden = preview || !inviteCode;
     if (!preview && inviteCode) {
         const link = new URL('/baskets.html', location.origin);
@@ -344,9 +365,14 @@ bindSubmit($('add-item'), async form => {
 });
 
 $('open-basket').addEventListener('click', action($('open-basket'), async () => {
-    render(await api('/baskets/' + selected.basket.id + '/open', 'PUT'));
-    $('invite-link').focus();
-    tell('Сбор открыт. Ссылку можно отправить участникам.');
+    const {basket, nextStatus} = selected;
+    if (nextStatus === 'REGISTRATION_CLOSED'
+            && !window.confirm('Окончить регистрацию? Участники больше не смогут присоединяться или менять выбранные товары.')) return;
+    render(await api('/baskets/' + basket.id + '/status', 'PUT', {status: nextStatus}));
+    if (nextStatus === 'OPEN') $('invite-link').focus();
+    else $('selected-title').focus();
+    tell(nextStatus === 'OPEN' ? 'Регистрация открыта. Ссылку можно отправить участникам.'
+        : 'Новый статус: ' + labels[nextStatus] + '.');
 }));
 
 $('join').addEventListener('click', action($('join'), async () => {

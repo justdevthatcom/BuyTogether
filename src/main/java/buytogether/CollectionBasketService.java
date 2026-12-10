@@ -18,14 +18,26 @@ import org.springframework.web.server.ResponseStatusException;
 public class CollectionBasketService {
     private static final ShareCalculator CALCULATOR = new ShareCalculator();
 
-    enum Status { DRAFT, OPEN }
+    public enum Status {
+        DRAFT, OPEN, REGISTRATION_CLOSED, PAID, COMPLETED;
+
+        Status next() {
+            return switch (this) {
+                case DRAFT -> OPEN;
+                case OPEN -> REGISTRATION_CLOSED;
+                case REGISTRATION_CLOSED -> PAID;
+                case PAID -> COMPLETED;
+                case COMPLETED -> null;
+            };
+        }
+    }
 
     public record Summary(UUID id, String title, Status status, boolean organizer) {}
     public record Item(UUID id, String title, long amountKopecks, int participantCount,
                        boolean joined, List<UUID> participantIds, Long myShareKopecks) {}
     public record MemberShare(UUID userId, long amountKopecks) {}
     public record Basket(Summary basket, UUID inviteCode, List<Item> items,
-                         long myTotalKopecks, List<MemberShare> participantShares) {}
+                         long myTotalKopecks, List<MemberShare> participantShares, Status nextStatus) {}
 
     private record Participation(Basket basket, boolean notifyOrganizer) {}
 
@@ -96,6 +108,7 @@ public class CollectionBasketService {
         return transactions.execute(status -> {
             Row row = lock(id);
             requireOrganizer(row, userId);
+            requireItemsEditable(row);
             requireItem(id, itemId);
             jdbc.update("""
                     UPDATE collection_basket_item SET title = ?, amount_kopecks = ?
@@ -109,6 +122,7 @@ public class CollectionBasketService {
         return transactions.execute(status -> {
             Row row = lock(id);
             requireOrganizer(row, userId);
+            requireItemsEditable(row);
             requireItem(id, itemId);
             jdbc.update("""
                     DELETE FROM collection_item_participant WHERE basket_id = ? AND item_id = ?
@@ -119,19 +133,26 @@ public class CollectionBasketService {
     }
 
     public Basket open(UUID userId, UUID id) {
+        return changeStatus(userId, id, Status.OPEN);
+    }
+
+    public Basket changeStatus(UUID userId, UUID id, Status target) {
         return transactions.execute(status -> {
             Row row = lock(id);
             requireOrganizer(row, userId);
-            if (row.status() == Status.OPEN) {
+            if (row.status() == target) {
                 return view(row, userId);
             }
-            if (!Boolean.TRUE.equals(jdbc.queryForObject("""
+            if (row.status().next() != target) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Invalid basket status transition");
+            }
+            if (target == Status.OPEN && !Boolean.TRUE.equals(jdbc.queryForObject("""
                     SELECT EXISTS (SELECT 1 FROM collection_basket_item WHERE basket_id = ?)
                     """, Boolean.class, id))) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Add at least one item before opening");
             }
-            jdbc.update("UPDATE collection_basket SET status = 'OPEN' WHERE id = ?", id);
-            return view(new Row(id, row.organizerId(), row.inviteCode(), row.title(), Status.OPEN), userId);
+            jdbc.update("UPDATE collection_basket SET status = ? WHERE id = ?", target.name(), id);
+            return view(new Row(id, row.organizerId(), row.inviteCode(), row.title(), target), userId);
         });
     }
 
@@ -238,6 +259,12 @@ public class CollectionBasketService {
         }
     }
 
+    private static void requireItemsEditable(Row row) {
+        if (row.status() != Status.DRAFT && row.status() != Status.OPEN) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Registration is closed");
+        }
+    }
+
     private static void requireStatus(Row row, Status expected) {
         if (row.status() != expected) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Basket must be " + expected);
@@ -286,7 +313,9 @@ public class CollectionBasketService {
                 .map(entry -> new MemberShare(UUID.fromString(entry.getKey()), entry.getValue()))
                 .toList() : List.of();
         UUID inviteCode = summary.organizer() && row.status() == Status.OPEN ? row.inviteCode() : null;
-        return new Basket(summary, inviteCode, items, allocation.byParticipant().getOrDefault(viewer, 0L), totals);
+        Status nextStatus = summary.organizer() ? row.status().next() : null;
+        return new Basket(summary, inviteCode, items, allocation.byParticipant().getOrDefault(viewer, 0L),
+                totals, nextStatus);
     }
 
     private static ShareCalculator.Allocation calculateShares(List<Line> lines) {
