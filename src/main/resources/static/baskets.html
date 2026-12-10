@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Сборы · BuyTogether</title>
+  <link rel="stylesheet" href="/baskets.css">
+  <script src="/baskets.js" defer></script>
+</head>
+<body>
+<header class="topbar"><span class="brand">BuyTogether</span><a href="/login.html">Аккаунт</a></header>
+<main>
+  <h1>Сборы</h1>
+  <p id="feedback" role="status" aria-live="polite">Загрузка…</p>
+  <section id="invitation" class="panel invitation" aria-labelledby="invite-title" hidden>
+    <h2 id="invite-title">Приглашение в сбор</h2>
+    <div class="actions">
+      <button id="join" type="button">Присоединиться</button>
+      <button id="dismiss" class="secondary" type="button">Отмена</button>
+    </div>
+  </section>
+  <div id="workspace" class="workspace" hidden>
+    <section class="panel collection" aria-labelledby="list-title">
+      <h2 id="list-title">Мои сборы</h2>
+      <ul id="basket-list" class="basket-list"></ul>
+      <p id="list-empty">Здесь появятся сборы, которые вы создали или к которым присоединились.</p>
+      <form id="create-basket">
+        <label for="basket-title">Название нового сбора</label>
+        <input id="basket-title" maxlength="120" placeholder="Например, кофе и чай" required>
+        <button type="submit">Создать сбор</button>
+      </form>
+    </section>
+    <section id="basket-view" class="panel" aria-labelledby="selected-title" hidden>
+      <p id="selected-status" class="eyebrow"></p>
+      <h2 id="selected-title" tabindex="-1"></h2>
+      <div id="share" hidden>
+        <label for="invite-link">Ссылка-приглашение</label>
+        <div class="actions">
+          <input id="invite-link" type="url" readonly>
+          <button id="copy-invite" class="secondary" type="button">Копировать</button>
+        </div>
+      </div>
+      <h3>Товары</h3>
+      <ul id="items" class="items"></ul>
+      <p id="items-empty">В сборе пока нет товаров.</p>
+      <form id="add-item" hidden>
+        <label for="item-title">Название товара</label>
+        <input id="item-title" maxlength="120" required>
+        <label for="item-price">Цена в рублях</label>
+        <input id="item-price" inputmode="decimal" maxlength="14" placeholder="0,00" required>
+        <button type="submit" class="secondary">Добавить товар</button>
+      </form>
+      <button id="open-basket" type="button" hidden>Открыть сбор</button>
+    </section>
+  </div>
+  <noscript>Для работы со сборами включите JavaScript в браузере.</noscript>
+</main>
+</body>
+</html>

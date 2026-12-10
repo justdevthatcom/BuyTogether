@@ -1,0 +1,45 @@
+:root {
+    color-scheme: light;
+    font: 16px/1.5 system-ui, sans-serif;
+    color: #122335;
+    background: #eaf3f9;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+.topbar, main { width: min(100% - 2rem, 64rem); margin-inline: auto; }
+.topbar { padding-block: 1.15rem; display: flex; justify-content: space-between; align-items: center; }
+.brand { font-weight: 750; letter-spacing: -.025em; }
+a { color: #12629c; }
+main { padding-block: .75rem 3rem; }
+h1, h2, h3, p { margin: 0; overflow-wrap: anywhere; }
+h1 { font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.04em; }
+h2 { font-size: 1.35rem; }
+h3 { font-size: 1.05rem; }
+#feedback:not(:empty) { margin-top: .5rem; }
+.workspace { display: grid; gap: 1rem; margin-top: 1.25rem; align-items: start; }
+.panel { display: grid; gap: 1rem; min-width: 0; padding: 1.25rem; border: 1px solid #d5e5ef; border-radius: 1rem; background: white; }
+.invitation { margin-top: 1rem; }
+.eyebrow { color: #395c74; font-size: .9rem; }
+ul { list-style: none; padding: 0; margin: 0; }
+.basket-list, .items { display: grid; gap: .55rem; }
+.basket-list:empty, .items:empty { display: none; }
+.basket-list button { width: 100%; text-align: left; }
+.basket-list button[aria-current="true"] { box-shadow: inset 0 0 0 2px #12629c; }
+.item { border: 1px solid #d5e5ef; padding: .8rem; border-radius: .75rem; }
+.item p { color: #395c74; margin-block: .2rem .55rem; }
+.item button { margin-top: .3rem; }
+.member-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem; }
+form { display: grid; gap: .45rem; }
+form button { margin-top: .25rem; }
+input, button { font: inherit; border-radius: .65rem; min-height: 2.75rem; padding: .5rem .75rem; }
+input { width: 100%; border: 1px solid #7691a3; color: inherit; }
+button { border: 0; background: #12629c; color: white; cursor: pointer; }
+button.secondary { background: #e5eff7; color: #163d59; }
+button:disabled { opacity: .6; cursor: default; }
+:focus-visible { outline: 2px solid #12629c; outline-offset: 3px; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.actions input { flex: 1 1 12rem; }
+@media (min-width: 48rem) {
+    .workspace { grid-template-columns: minmax(15rem, 1fr) minmax(0, 2fr); }
+}

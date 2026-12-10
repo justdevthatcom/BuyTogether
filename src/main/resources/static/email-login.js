@@ -5,11 +5,28 @@ const status = document.querySelector('#status');
 const email = document.querySelector('#email');
 const code = document.querySelector('#code');
 const logout = document.querySelector('#logout');
+const basketsLink = document.querySelector('#baskets-link');
+const query = new URLSearchParams(location.search);
+const baskets = new URL('/baskets.html', location.origin);
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+for (const key of ['invite', 'basket']) {
+    const value = query.get(key);
+    if (value && uuid.test(value)) baskets.searchParams.set(key, value);
+}
+basketsLink.href = baskets.href;
+const returnToBaskets = query.get('baskets') === '1' || baskets.search !== '';
+
+function openAccount(account) {
+    if (returnToBaskets) location.replace(baskets);
+    else show('account', 'Вы вошли как ' + account.email);
+}
 
 function show(section, message) {
     request.hidden = section !== 'request';
     verify.hidden = section !== 'verify';
     logout.hidden = section !== 'account';
+    basketsLink.hidden = section !== 'account';
     status.textContent = message;
 }
 
@@ -51,8 +68,8 @@ request.addEventListener('submit', event => {
 verify.addEventListener('submit', event => {
     event.preventDefault();
     submit(verify, '/verify', {email: email.value.trim(), code: code.value}, async response => {
-        show('account', 'Вы вошли как ' + (await response.json()).email);
-        logout.focus();
+        openAccount(await response.json());
+        if (!returnToBaskets) basketsLink.focus();
     });
 });
 
@@ -77,7 +94,7 @@ logout.addEventListener('click', async () => {
 
 fetch(api + '/session', {cache: 'no-store'})
     .then(async response => {
-        if (response.ok) show('account', 'Вы вошли как ' + (await response.json()).email);
+        if (response.ok) openAccount(await response.json());
         if (response.status === 404) status.textContent = 'Вход доступен в режиме PostgreSQL.';
     })
     .catch(() => { status.textContent = 'Нет связи с приложением.'; });
