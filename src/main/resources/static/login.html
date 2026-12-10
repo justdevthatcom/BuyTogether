@@ -43,7 +43,7 @@
       background: #ffffff26;
       font-size: 1.2rem;
     }
-    .password-panel {
+    .account-panel {
       display: grid;
       gap: .65rem;
       margin-top: 1rem;
@@ -52,7 +52,8 @@
       border-radius: .8rem;
       background: #f5faff;
     }
-    .password-panel h2 { margin: 0; color: #143957; font-size: 1.05rem; }
+    .account-panel label { font-weight: 650; }
+    .account-panel h2 { margin: 0; color: #143957; font-size: 1.05rem; }
     p { line-height: 1.5; overflow-wrap: anywhere; }
     [hidden] { display: none !important; }
   </style>
@@ -84,7 +85,12 @@
     <button type="submit">Войти</button>
     <button id="back" class="secondary" type="button">Изменить email или запросить код ещё раз</button>
   </form>
-  <section id="account-password" class="password-panel" aria-labelledby="password-title" hidden>
+  <form id="account-profile" class="account-panel" hidden>
+    <label for="display-name">Имя</label>
+    <input id="display-name" autocomplete="name" maxlength="120" placeholder="Например, Андрей">
+    <button class="secondary" type="submit">Сохранить имя</button>
+  </form>
+  <section id="account-password" class="account-panel" aria-labelledby="password-title" hidden>
     <h2 id="password-title">Пароль</h2>
     <form id="set-password" hidden>
       <label for="new-password">Новый пароль</label>

@@ -174,7 +174,11 @@ function editItem(container, item, route, editButton) {
     title.focus();
 }
 
-function itemEntry(item, basket, preview) {
+function participantLabel(id, names) {
+    return names?.[id] || 'Участник ' + id.slice(0, 8);
+}
+
+function itemEntry(item, basket, preview, participantNames) {
     const li = document.createElement('li');
     li.className = 'item';
     const title = document.createElement('strong');
@@ -204,25 +208,31 @@ function itemEntry(item, basket, preview) {
         controls.append(edit, remove);
         li.append(controls);
     }
-    if (preview || basket.status !== 'OPEN') return li;
+    if (preview) return li;
 
     const route = itemRoute + '/participants/';
-    li.append(makeButton(item.joined ? 'Отказаться от товара' : 'Участвовать', async () => {
-        render(await api(route + 'me', item.joined ? 'DELETE' : 'PUT'));
-        tell(item.joined ? 'Вы отказались от товара.' : 'Вы участвуете в этой позиции.');
-    }));
-    if (basket.organizer && item.participantIds.some(id => id !== account.userId)) {
+    const registrationOpen = basket.status === 'OPEN';
+    if (registrationOpen) {
+        li.append(makeButton(item.joined ? 'Отказаться от товара' : 'Участвовать', async () => {
+            render(await api(route + 'me', item.joined ? 'DELETE' : 'PUT'));
+            tell(item.joined ? 'Вы отказались от товара.' : 'Вы участвуете в этой позиции.');
+        }));
+    }
+    if (basket.organizer && item.participantIds.length > 0) {
         const members = document.createElement('ul');
         members.className = 'member-list';
-        for (const id of item.participantIds.filter(id => id !== account.userId)) {
+        for (const id of item.participantIds) {
             const member = document.createElement('li');
             const name = document.createElement('span');
-            name.textContent = 'Участник ' + id.slice(0, 8);
-            member.append(name, makeButton('Убрать с позиции', async () => {
-                if (!window.confirm('Убрать участника с позиции «' + item.title + '»?')) return;
-                render(await api(route + id, 'DELETE'));
-                tell('Участник снят с позиции.');
-            }));
+            name.textContent = participantLabel(id, participantNames);
+            member.append(name);
+            if (registrationOpen && id !== account.userId) {
+                member.append(makeButton('Убрать с позиции', async () => {
+                    if (!window.confirm('Убрать участника с позиции «' + item.title + '»?')) return;
+                    render(await api(route + id, 'DELETE'));
+                    tell('Участник снят с позиции.');
+                }));
+            }
             members.append(member);
         }
         li.append(members);
@@ -237,12 +247,12 @@ function setInvitePreview(preview) {
 }
 
 function renderShares(details, preview) {
-    const {basket, myTotalKopecks, participantShares} = details;
+    const {basket, myTotalKopecks, participantShares, participantNames} = details;
     const visible = !preview && basket.status !== 'DRAFT';
     const rows = visible && basket.organizer ? participantShares.map(share => {
         const row = document.createElement('li');
         const user = document.createElement('span');
-        user.textContent = share.userId === account.userId ? 'Вы' : 'Участник ' + share.userId.slice(0, 8);
+        user.textContent = participantLabel(share.userId, participantNames);
         const amount = document.createElement('strong');
         amount.textContent = currency.format(share.amountKopecks / 100);
         row.append(user, amount);
@@ -312,7 +322,7 @@ async function refreshLiveBasket(watch) {
 }
 
 function render(details, preview = false) {
-    const {basket, inviteCode, items, nextStatus} = details;
+    const {basket, inviteCode, items, nextStatus, participantNames} = details;
     setInvitePreview(preview);
     if (!preview) {
         selected = details;
@@ -326,7 +336,7 @@ function render(details, preview = false) {
     $('selected-title').textContent = basket.title;
     $('selected-status').textContent = preview ? labels[basket.status]
         : labels[basket.status] + ' · ' + (basket.organizer ? 'Организатор' : 'Участник');
-    $('items').replaceChildren(...items.map(item => itemEntry(item, basket, preview)));
+    $('items').replaceChildren(...items.map(item => itemEntry(item, basket, preview, participantNames)));
     $('items-empty').hidden = items.length > 0;
     renderShares(details, preview);
     watchBasket(!preview && basket.organizer && basket.status === 'OPEN' ? basket.id : null);
@@ -447,6 +457,8 @@ $('copy-invite').addEventListener('click', async () => {
 async function start() {
     try {
         account = await api('/auth/email/session');
+        $('account-name').textContent = account.displayName ?? '';
+        $('account-name').hidden = !account.displayName;
         $('account-email').textContent = account.email;
         $('account-email').hidden = !account.email;
         summaries = await api('/baskets');

@@ -17,6 +17,14 @@ a { color: #12629c; }
     min-width: 0;
     max-width: min(52%, 20rem);
 }
+.account-name {
+    color: #163d59;
+    font-size: .9rem;
+    line-height: 1.25;
+    font-weight: 650;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
 .account-email {
     color: #395c74;
     font-size: .82rem;

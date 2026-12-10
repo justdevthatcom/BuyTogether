@@ -108,6 +108,16 @@ public class EmailLoginService {
         mail.send(message);
     }
 
+    String displayName(UUID userId) {
+        return jdbc.queryForObject("SELECT display_name FROM app_user WHERE id = ?", String.class, userId);
+    }
+
+    void updateDisplayName(UUID userId, String name) {
+        String normalized = name == null ? "" : name.strip();
+        jdbc.update("UPDATE app_user SET display_name = ? WHERE id = ?",
+                normalized.isEmpty() ? null : normalized, userId);
+    }
+
     static String normalize(String email) {
         return email.strip().toLowerCase(Locale.ROOT);
     }

@@ -40,7 +40,8 @@ public class EmailLoginController {
     public record PasswordLogin(@NotBlank @Email @Size(max = 254) String email,
                                 @NotEmpty String password) {}
     public record SetPassword(@NotEmpty String password) {}
-    public record SessionInfo(UUID userId, String email, boolean canSetPassword) {}
+    public record UpdateProfile(@Size(max = 120) String displayName) {}
+    public record SessionInfo(UUID userId, String email, boolean canSetPassword, String displayName) {}
 
     private record PasswordSetupGrant(Instant expiresAt) {}
 
@@ -91,13 +92,21 @@ public class EmailLoginController {
         }
     }
 
+    @PutMapping("/profile")
+    public SessionInfo updateProfile(@Valid @RequestBody UpdateProfile request, HttpServletRequest servletRequest) {
+        var account = requireAccount(servletRequest);
+        login.updateDisplayName(account.userId(), request.displayName());
+        return sessionInfo(account, servletRequest.getSession(false));
+    }
+
     @GetMapping("/session")
     public SessionInfo session(HttpServletRequest request) {
         return sessionInfo(requireAccount(request), request.getSession(false));
     }
 
-    private static SessionInfo sessionInfo(EmailLoginService.Account account, HttpSession session) {
-        return new SessionInfo(account.userId(), account.email(), canSetPassword(session));
+    private SessionInfo sessionInfo(EmailLoginService.Account account, HttpSession session) {
+        return new SessionInfo(account.userId(), account.email(), canSetPassword(session),
+                login.displayName(account.userId()));
     }
 
     private static boolean canSetPassword(HttpSession session) {

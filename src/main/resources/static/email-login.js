@@ -7,6 +7,8 @@ const code = document.querySelector('#code');
 const passwordLogin = document.querySelector('#password-login');
 const passwordEmail = document.querySelector('#password-email');
 const loginPassword = document.querySelector('#login-password');
+const profile = document.querySelector('#account-profile');
+const displayName = document.querySelector('#display-name');
 const accountPassword = document.querySelector('#account-password');
 const setPassword = document.querySelector('#set-password');
 const newPassword = document.querySelector('#new-password');
@@ -27,6 +29,7 @@ const returnToBaskets = query.get('baskets') === '1' || baskets.search !== '';
 
 function openAccount(session) {
     account = session;
+    displayName.value = account.displayName ?? '';
     if (returnToBaskets) location.replace(baskets);
     else show('account', 'Вы вошли как ' + account.email);
 }
@@ -37,6 +40,7 @@ function show(section, message) {
     request.hidden = section !== 'request';
     verify.hidden = section !== 'verify';
     passwordLogin.hidden = section !== 'password';
+    profile.hidden = !signedIn;
     accountPassword.hidden = !signedIn;
     setPassword.hidden = !passwordSetupAllowed;
     confirmEmail.hidden = !signedIn || passwordSetupAllowed;
@@ -66,7 +70,7 @@ async function submit(form, endpoint, data, onSuccess, method = 'POST') {
             account.canSetPassword = false;
             newPassword.value = '';
             show('account', 'Чтобы сохранить пароль, снова подтвердите email.');
-        } else if (response.status === 401 && form === setPassword) {
+        } else if (response.status === 401 && (form === setPassword || form === profile)) {
             account = null;
             newPassword.value = '';
             show('request', 'Сеанс истёк. Войдите снова по коду.');
@@ -107,6 +111,15 @@ passwordLogin.addEventListener('submit', event => {
             openAccount(await response.json());
             if (!returnToBaskets) basketsLink.focus();
         });
+});
+
+profile.addEventListener('submit', event => {
+    event.preventDefault();
+    submit(profile, '/profile', {displayName: displayName.value}, async response => {
+        account = await response.json();
+        displayName.value = account.displayName ?? '';
+        show('account', account.displayName ? 'Имя сохранено.' : 'Имя очищено.');
+    }, 'PUT');
 });
 
 setPassword.addEventListener('submit', event => {

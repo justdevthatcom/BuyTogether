@@ -37,7 +37,8 @@ public class CollectionBasketService {
                        boolean joined, List<UUID> participantIds, Long myShareKopecks) {}
     public record MemberShare(UUID userId, long amountKopecks) {}
     public record Basket(Summary basket, UUID inviteCode, List<Item> items,
-                         long myTotalKopecks, List<MemberShare> participantShares, Status nextStatus) {}
+                         long myTotalKopecks, List<MemberShare> participantShares, Status nextStatus,
+                         Map<UUID, String> participantNames) {}
 
     private record Participation(Basket basket, boolean notifyOrganizer) {}
 
@@ -287,13 +288,19 @@ public class CollectionBasketService {
     private Basket view(Row row, UUID userId) {
         Summary summary = row.summary(userId);
         var participants = new HashMap<UUID, List<UUID>>();
+        var participantNames = new HashMap<UUID, String>();
         jdbc.query("""
-                SELECT item_id, user_id FROM collection_item_participant
-                WHERE basket_id = ? ORDER BY user_id
+                SELECT p.item_id, p.user_id, u.display_name
+                FROM collection_item_participant p JOIN app_user u ON u.id = p.user_id
+                WHERE p.basket_id = ? ORDER BY p.user_id
                 """, result -> {
             UUID itemId = result.getObject("item_id", UUID.class);
-            participants.computeIfAbsent(itemId, key -> new ArrayList<>())
-                    .add(result.getObject("user_id", UUID.class));
+            UUID participant = result.getObject("user_id", UUID.class);
+            participants.computeIfAbsent(itemId, key -> new ArrayList<>()).add(participant);
+            String name = result.getString("display_name");
+            if (summary.organizer() && name != null && !name.isBlank()) {
+                participantNames.put(participant, name);
+            }
         }, row.id());
 
         List<Line> lines = jdbc.query("""
@@ -320,7 +327,7 @@ public class CollectionBasketService {
         UUID inviteCode = summary.organizer() && row.status() == Status.OPEN ? row.inviteCode() : null;
         Status nextStatus = summary.organizer() ? row.status().next() : null;
         return new Basket(summary, inviteCode, items, allocation.byParticipant().getOrDefault(viewer, 0L),
-                totals, nextStatus);
+                totals, nextStatus, Map.copyOf(participantNames));
     }
 
     private static ShareCalculator.Allocation calculateShares(List<Line> lines) {
