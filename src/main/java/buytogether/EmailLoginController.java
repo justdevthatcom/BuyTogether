@@ -55,6 +55,10 @@ public class EmailLoginController {
 
     @GetMapping("/session")
     public EmailLoginService.Account session(HttpServletRequest request) {
+        return requireAccount(request);
+    }
+
+    static EmailLoginService.Account requireAccount(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         if (session != null && session.getAttribute(ACCOUNT) instanceof EmailLoginService.Account account) {
             return account;
