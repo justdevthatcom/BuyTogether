@@ -157,7 +157,45 @@ button.danger:hover { background: #f5dce1; }
     align-items: center;
     gap: .6rem;
 }
-.basket-icon-picker input { flex: 1 1 0; min-width: 0; }
+.basket-icon-actions {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .45rem;
+    min-width: 0;
+}
+.basket-icon-actions button {
+    margin: 0;
+    min-height: 2rem;
+    padding: .3rem .55rem;
+    font-size: .8125rem;
+    line-height: 1.25;
+}
+#basket-icon-gallery {
+    box-sizing: border-box;
+    width: min(28rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem);
+    padding: 1rem;
+    border: 1px solid #ccdfe8;
+    border-radius: 1rem;
+    background: #fff;
+    color: #17364b;
+}
+#basket-icon-gallery::backdrop { background: rgb(17 42 58 / .5); }
+#basket-icon-gallery h2 { margin: 0 0 .75rem; }
+.basket-icon-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(3.75rem, 1fr));
+    gap: .5rem;
+    margin-bottom: .75rem;
+}
+.basket-icon-options button {
+    display: grid;
+    place-items: center;
+    padding: .3rem;
+}
+.basket-icon-options img { width: 2.75rem; height: 2.75rem; object-fit: contain; }
 .basket-list button { display: flex; align-items: center; gap: .55rem; }
 .basket-list button span:last-child, #selected-title-text { min-width: 0; overflow-wrap: anywhere; }
 .basket-list button span:last-child {

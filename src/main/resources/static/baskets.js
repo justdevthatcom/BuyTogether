@@ -490,20 +490,64 @@ function resetIcon() {
     showIconPreview(null);
 }
 
-$('basket-icon-file').addEventListener('change', async event => {
+function selectIcon(image, errorMessage) {
+    const selection = image.catch(() => {
+        if (iconSelection === selection) {
+            resetIcon();
+            tell(errorMessage);
+        }
+        throw new Error(errorMessage);
+    });
+    iconSelection = selection;
+    return selection.then(png => {
+        if (iconSelection === selection) showIconPreview(png);
+    }, () => {});
+}
+
+$('choose-basket-icon-file').addEventListener('click', () => $('basket-icon-file').click());
+$('basket-icon-file').addEventListener('change', event => {
     const file = event.target.files[0];
     if (!file) return resetIcon();
-    const selection = thumbnail(file);
-    iconSelection = selection;
-    try {
-        const png = await selection;
-        if (iconSelection === selection) showIconPreview(png);
-    } catch {
-        if (iconSelection !== selection) return;
-        resetIcon();
-        tell('Не удалось открыть изображение. Выберите картинку размером до 12 МБ.');
-    }
+    selectIcon(thumbnail(file), 'Не удалось открыть изображение. Выберите картинку размером до 12 МБ.');
 });
+
+const presetIcons = [
+    ['gradient-flower', 'Розово-голубой цветок'],
+    ['blue-sun', 'Голубое солнце'],
+    ['five-petals', 'Пять лепестков'],
+    ['black-sun', 'Чёрное солнце'],
+    ['blue-gold', 'Сине-золотое переплетение'],
+    ['turquoise-star', 'Бирюзовая звезда'],
+    ['violet-flower', 'Фиолетовый цветок'],
+    ['interlocking-rings', 'Пересекающиеся кольца'],
+    ['green-leaves', 'Зелёные листья'],
+    ['amber-flower', 'Янтарный цветок'],
+    ['house', 'Домик'],
+    ['watercolor', 'Акварельная мандала']
+];
+
+const iconGallery = $('basket-icon-gallery');
+for (const [name, label] of presetIcons) {
+    const url = '/basket-icons/' + name + '.png';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'secondary';
+    button.title = label;
+    const image = new Image();
+    image.src = url;
+    image.alt = label;
+    button.append(image);
+    button.addEventListener('click', () => {
+        $('basket-icon-file').value = '';
+        iconGallery.close();
+        selectIcon(fetch(url).then(response => {
+            if (!response.ok) throw new Error('Icon unavailable');
+            return response.blob();
+        }).then(thumbnail), 'Не удалось загрузить иконку из списка.');
+    });
+    $('basket-icon-options').append(button);
+}
+$('open-icon-gallery').addEventListener('click', () => iconGallery.showModal());
 
 $('reset-basket-icon').addEventListener('click', resetIcon);
 showIconPreview(null);

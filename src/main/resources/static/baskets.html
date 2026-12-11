@@ -40,10 +40,14 @@
         <form id="create-basket">
           <label for="basket-title">Название нового сбора</label>
           <input id="basket-title" maxlength="120" placeholder="Например, подписка на сервис" required>
-          <label for="basket-icon-file">Иконка сбора</label>
-          <div class="basket-icon-picker">
+          <span id="basket-icon-label">Иконка сбора</span>
+          <div class="basket-icon-picker" role="group" aria-labelledby="basket-icon-label">
             <span id="basket-icon-preview" aria-hidden="true"></span>
-            <input id="basket-icon-file" type="file" accept="image/*">
+            <div class="basket-icon-actions">
+              <input id="basket-icon-file" type="file" accept="image/*" hidden>
+              <button id="choose-basket-icon-file" class="secondary" type="button">Выберите файл</button>
+              <button id="open-icon-gallery" class="secondary" type="button" aria-haspopup="dialog">Выберите из списка</button>
+            </div>
           </div>
           <button id="reset-basket-icon" class="secondary" type="button" hidden>Вернуть стандартную иконку</button>
           <button type="submit">Создать сбор</button>
@@ -96,5 +100,10 @@
   </div>
   <noscript>Для работы со сборами включите JavaScript в браузере.</noscript>
 </main>
+<dialog id="basket-icon-gallery" aria-labelledby="basket-icon-gallery-title">
+  <h2 id="basket-icon-gallery-title">Иконки для сбора</h2>
+  <div id="basket-icon-options" class="basket-icon-options"></div>
+  <form method="dialog"><button class="secondary" autofocus>Закрыть</button></form>
+</dialog>
 </body>
 </html>
