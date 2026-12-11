@@ -103,6 +103,30 @@ public class CollectionBasketController {
         return baskets.changeStatus(userId(request), basketId, change.status());
     }
 
+    @PutMapping("/{basketId}/transfers/{payerId}/sent")
+    public Basket markTransferSent(@PathVariable UUID basketId, @PathVariable UUID payerId,
+                                   HttpServletRequest request) {
+        return baskets.changeTransferMark(userId(request), basketId, payerId, CollectionTransfers.Status.SENT, true);
+    }
+
+    @PutMapping("/{basketId}/transfers/{payerId}/received")
+    public Basket confirmTransfer(@PathVariable UUID basketId, @PathVariable UUID payerId,
+                                  HttpServletRequest request) {
+        return baskets.changeTransferMark(userId(request), basketId, payerId, CollectionTransfers.Status.RECEIVED, true);
+    }
+
+    @DeleteMapping("/{basketId}/transfers/{payerId}/sent")
+    public Basket removeTransferSentMark(@PathVariable UUID basketId, @PathVariable UUID payerId,
+                                         HttpServletRequest request) {
+        return baskets.changeTransferMark(userId(request), basketId, payerId, CollectionTransfers.Status.SENT, false);
+    }
+
+    @DeleteMapping("/{basketId}/transfers/{payerId}/received")
+    public Basket removeTransferReceipt(@PathVariable UUID basketId, @PathVariable UUID payerId,
+                                        HttpServletRequest request) {
+        return baskets.changeTransferMark(userId(request), basketId, payerId, CollectionTransfers.Status.RECEIVED, false);
+    }
+
     @GetMapping("/invitations/{inviteCode}")
     public Basket previewInvitation(@PathVariable UUID inviteCode, HttpServletRequest request) {
         return baskets.previewInvitation(userId(request), inviteCode);

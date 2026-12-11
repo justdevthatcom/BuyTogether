@@ -175,3 +175,7 @@ button.danger:hover { background: #f5dce1; }
     box-shadow: inset 0 0 0 1px #b8d2df;
     object-fit: cover;
 }
+
+.transfers, #transfer-list { display: grid; gap: .55rem; }
+#transfer-list li { padding: .75rem; border: 1px solid #d5e5ef; border-radius: .65rem; }
+#transfer-list p { margin-block: .2rem .4rem; color: #395c74; }

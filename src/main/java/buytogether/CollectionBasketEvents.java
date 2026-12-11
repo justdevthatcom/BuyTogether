@@ -48,8 +48,20 @@ public class CollectionBasketEvents {
         publish(basketId, basketId, "member-joined");
     }
 
+    public void itemAdded(UUID basketId, UUID itemId) {
+        publish(basketId, itemId, "item-added");
+    }
+
     public void itemUpdated(UUID basketId, UUID itemId) {
         publish(basketId, itemId, "item-updated");
+    }
+
+    public void statusUpdated(UUID basketId) {
+        publish(basketId, basketId, "status-updated");
+    }
+
+    public void transfersUpdated(UUID basketId) {
+        publish(basketId, basketId, "transfers-updated");
     }
 
     private void publish(UUID basketId, UUID subjectId, String eventName) {

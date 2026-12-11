@@ -286,6 +286,42 @@ function renderShares(details, preview) {
     $('participant-shares').replaceChildren(...rows);
 }
 
+function renderTransfers(details, preview) {
+    const transfers = preview ? [] : (details.transfers ?? []);
+    const labels = {PENDING: 'Ожидает перевода', SENT: 'Отмечен как отправленный', RECEIVED: 'Получен'};
+    const rows = transfers.map(transfer => {
+        const incoming = transfer.recipientId === account.userId;
+        const row = document.createElement('li');
+        const title = document.createElement('strong');
+        title.textContent = incoming
+            ? 'От: ' + (transfer.payerName || participantLabel(transfer.payerId))
+            : 'Кому: ' + (transfer.recipientName || 'организатору');
+        const state = document.createElement('p');
+        state.textContent = currency.format(transfer.amountKopecks / 100) + ' · ' + labels[transfer.status];
+        row.append(title, state);
+        const actions = incoming ? {
+            SENT: ['Подтвердить получение', 'received', 'PUT', 'Поступление подтверждено.'],
+            RECEIVED: ['Удалить отметку о получении', 'received', 'DELETE', 'Отметка о получении удалена.']
+        } : {
+            PENDING: ['Я перевёл', 'sent', 'PUT', 'Перевод отмечен как отправленный.'],
+            SENT: ['Удалить отметку о переводе', 'sent', 'DELETE', 'Отметка о переводе удалена.']
+        };
+        const transferAction = actions[transfer.status];
+        if (transferAction) {
+            const [label, endpoint, method, message] = transferAction;
+            row.append(makeButton(label, async () => {
+                const route = '/baskets/' + details.basket.id + '/transfers/' + transfer.payerId;
+                render(await api(route + '/' + endpoint, method));
+                $('transfers-title').focus();
+                tell(message);
+            }));
+        }
+        return row;
+    });
+    $('basket-transfers').hidden = !rows.length;
+    $('transfer-list').replaceChildren(...rows);
+}
+
 function watchBasket(id) {
     if (liveBasket?.id === id || (!liveBasket && id === null)) return;
     liveBasket?.source.close();
@@ -301,6 +337,8 @@ function watchBasket(id) {
         refreshLiveBasket(watch);
     };
     source.addEventListener('open', queueRefresh);
+    source.addEventListener('status-updated', queueRefresh);
+    source.addEventListener('transfers-updated', queueRefresh);
     const onBasketChange = event => {
         if (liveBasket !== watch) return;
         const item = selected.items.find(entry => entry.id === event.data);
@@ -309,12 +347,13 @@ function watchBasket(id) {
             'member-joined': 'Новый участник присоединился к сбору.',
             'participant-joined': 'Участник записался на ' + (item ? '«' + item.title + '»' : 'товар') + '.',
             'participant-left': 'Участник снят с позиции' + (item ? ' «' + item.title + '»' : '') + '.',
+            'item-added': 'В сбор добавлен товар.',
             'item-updated': 'Обновлена ' + position + '.'
         }[event.type];
         $('live-notice').replaceChildren(document.createTextNode(message));
         queueRefresh();
     };
-    for (const event of ['member-joined', 'participant-joined', 'participant-left', 'item-updated']) {
+    for (const event of ['member-joined', 'participant-joined', 'participant-left', 'item-added', 'item-updated']) {
         source.addEventListener(event, onBasketChange);
     }
 }
@@ -363,9 +402,10 @@ function render(details, preview = false) {
     $('items').replaceChildren(...items.map(item => itemEntry(item, basket, preview, participantNames)));
     $('items-empty').hidden = items.length > 0;
     renderShares(details, preview);
-    watchBasket(!preview && basket.status === 'OPEN' ? basket.id : null);
+    renderTransfers(details, preview);
+    watchBasket(!preview && basket.status !== 'DRAFT' ? basket.id : null);
     const draftOwner = !preview && basket.organizer && basket.status === 'DRAFT';
-    $('add-item').hidden = !draftOwner;
+    $('add-item').hidden = preview || !basket.organizer || !['DRAFT', 'OPEN'].includes(basket.status);
     const nextButton = $('open-basket');
     nextButton.hidden = preview || !nextStatus || (draftOwner && items.length === 0);
     nextButton.textContent = statusActions[nextStatus] ?? '';

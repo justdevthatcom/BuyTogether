@@ -38,7 +38,7 @@ public class CollectionBasketService {
     public record MemberShare(UUID userId, long amountKopecks) {}
     public record Basket(Summary basket, UUID inviteCode, List<Item> items,
                          long myTotalKopecks, List<MemberShare> participantShares, Status nextStatus,
-                         Map<UUID, String> participantNames) {}
+                         Map<UUID, String> participantNames, List<CollectionTransfers.Transfer> transfers) {}
 
     private record Change(Basket basket, boolean changed) {}
 
@@ -55,10 +55,14 @@ public class CollectionBasketService {
 
     private final CollectionBasketEvents events;
 
-    public CollectionBasketService(JdbcTemplate jdbc, TransactionTemplate transactions, CollectionBasketEvents events) {
+    private final CollectionTransfers transfers;
+
+    public CollectionBasketService(JdbcTemplate jdbc, TransactionTemplate transactions,
+                                   CollectionBasketEvents events, CollectionTransfers transfers) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.events = events;
+        this.transfers = transfers;
     }
 
     public List<Summary> list(UUID userId) {
@@ -94,16 +98,21 @@ public class CollectionBasketService {
     }
 
     public Basket addItem(UUID userId, UUID id, String title, long amountKopecks) {
-        return transactions.execute(status -> {
+        UUID itemId = UUID.randomUUID();
+        Basket result = transactions.execute(status -> {
             Row row = lock(id);
             requireOrganizer(row, userId);
-            requireStatus(row, Status.DRAFT);
+            requireItemsEditable(row);
             jdbc.update("""
                     INSERT INTO collection_basket_item (basket_id, id, title, amount_kopecks)
                     VALUES (?, ?, ?, ?)
-                    """, id, UUID.randomUUID(), title.strip(), amountKopecks);
+                    """, id, itemId, title.strip(), amountKopecks);
             return view(row, userId);
         });
+        if (result.basket().status() == Status.OPEN) {
+            events.itemAdded(id, itemId);
+        }
+        return result;
     }
 
     public Basket editItem(UUID userId, UUID id, UUID itemId, String title, long amountKopecks) {
@@ -145,11 +154,11 @@ public class CollectionBasketService {
     }
 
     public Basket changeStatus(UUID userId, UUID id, Status target) {
-        return transactions.execute(status -> {
+        Change result = transactions.execute(status -> {
             Row row = lock(id);
             requireOrganizer(row, userId);
             if (row.status() == target) {
-                return view(row, userId);
+                return new Change(view(row, userId), false);
             }
             if (row.status().next() != target) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Invalid basket status transition");
@@ -160,8 +169,26 @@ public class CollectionBasketService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Add at least one item before opening");
             }
             jdbc.update("UPDATE collection_basket SET status = ? WHERE id = ?", target.name(), id);
-            return view(new Row(id, row.organizerId(), row.inviteCode(), row.title(), target, row.icon()), userId);
+            Row updated = new Row(id, row.organizerId(), row.inviteCode(), row.title(), target, row.icon());
+            if (target == Status.REGISTRATION_CLOSED) {
+                transfers.create(id, row.organizerId(), view(row, userId).participantShares());
+            }
+            return new Change(view(updated, userId), true);
         });
+        if (result.changed()) events.statusUpdated(id);
+        return result.basket();
+    }
+
+    public Basket changeTransferMark(UUID userId, UUID id, UUID payerId,
+                                     CollectionTransfers.Status mark, boolean add) {
+        Change result = transactions.execute(status -> {
+            Row row = lock(id);
+            requireMember(row, userId);
+            boolean changed = transfers.changeMark(id, payerId, userId, mark, add);
+            return new Change(view(row, userId), changed);
+        });
+        if (result.changed()) events.transfersUpdated(id);
+        return result.basket();
     }
 
     public Basket previewInvitation(UUID userId, UUID inviteCode) {
@@ -337,7 +364,7 @@ public class CollectionBasketService {
         UUID inviteCode = summary.organizer() && row.status() == Status.OPEN ? row.inviteCode() : null;
         Status nextStatus = summary.organizer() ? row.status().next() : null;
         return new Basket(summary, inviteCode, items, allocation.byParticipant().getOrDefault(viewer, 0L),
-                totals, nextStatus, Map.copyOf(participantNames));
+                totals, nextStatus, Map.copyOf(participantNames), transfers.list(row.id(), userId));
     }
 
     private static ShareCalculator.Allocation calculateShares(List<Line> lines) {
