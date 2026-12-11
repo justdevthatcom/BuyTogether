@@ -105,10 +105,10 @@ function makeButton(label, handler) {
 
 function basketIcon(png) {
     if (!png) {
-        const flower = document.createElement('span');
-        flower.className = 'basket-icon basket-icon-default';
-        flower.setAttribute('aria-hidden', 'true');
-        return flower;
+        const icon = document.createElement('span');
+        icon.className = 'basket-icon basket-icon-default';
+        icon.setAttribute('aria-hidden', 'true');
+        return icon;
     }
     const image = document.createElement('img');
     image.className = 'basket-icon';
